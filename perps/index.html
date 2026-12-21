@@ -596,13 +596,19 @@ function savedKey() {
 
 async function runInBrowser() {
   setNotice('', 'i', ['Connecting to the exchanges…']);
-  let engine;
+  let engine, siteQuotes = false;
   try {
     // Next to this page, whether its address ends in "/perps/", "/perps" or a file name.
     const path = location.pathname;
     const folder = path.endsWith('/') ? path : /\.[a-z0-9]+$/i.test(path) ? path.replace(/[^/]*$/, '') : path + '/';
     const { startEngine } = await import(folder + 'engine.mjs');
-    engine = startEngine({ alpaca: savedKey(), onSnapshot: () => { if (!document.hidden) onMessage(engine.snapshot(), true); } });
+    // Stock exchange quotes: from the site's own function if it has a key, else from a key typed
+    // into this browser.
+    siteQuotes = await siteHasQuotes(folder + 'api/stock');
+    engine = startEngine({
+      alpaca: siteQuotes ? { url: folder + 'api/stock' } : savedKey(),
+      onSnapshot: () => { if (!document.hidden) onMessage(engine.snapshot(), true); },
+    });
   } catch (e) {
     setNotice('crit', '!', ['This page could not load its data module.', String(e?.message || e)]);
     return;
@@ -611,7 +617,17 @@ async function runInBrowser() {
   // A hidden tab keeps its connections but skips the drawing; it redraws in full when shown again.
   setInterval(() => { if (!document.hidden) onMessage(engine.tick(), false); }, 200);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) onMessage(engine.snapshot(), true); });
-  setupKeyDialog(engine);
+  if (!siteQuotes) setupKeyDialog(engine);
+}
+
+/** True when this site answers /api/stock with real quotes (its server-side function holds a key). */
+async function siteHasQuotes(url) {
+  try {
+    const res = await fetch(url + '?symbols=SPY', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    return res.ok && !!(await res.json()).SPY; // a static host answers with a web page instead
+  } catch {
+    return false;
+  }
 }
 
 function setupKeyDialog(engine) {

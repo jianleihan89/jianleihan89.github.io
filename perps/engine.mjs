@@ -66,7 +66,8 @@ async function getJson(url, body) {
 
 /**
  * Start the feeds. Options:
- *   alpaca      { key, secret } to switch on direct stock quotes, or null
+ *   alpaca      where direct stock quotes come from: { key, secret } to ask Alpaca itself,
+ *               { url } to ask the website's own function (it holds the key), or null for none
  *   alpacaUrl   override of Alpaca's data host (tests only)
  *   log         function for progress lines
  *   onSnapshot  called when every row should be sent again (the list of markets changed, or
@@ -90,7 +91,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, log = () =
   let universeSig = '';
   let universeError = null;
 
-  let key = alpaca?.key && alpaca?.secret ? alpaca : null;
+  const usable = (a) => (a?.url || (a?.key && a?.secret) ? a : null);
+  let key = usable(alpaca);
   const direct = { enabled: !!key, ok: false, error: null };
   let directRun = 0; // goes up whenever the key changes, which stops the polling loop of the old key
   const noSymbol = new Set(); // tickers Alpaca does not recognise
@@ -335,18 +337,22 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, log = () =
   // ---- direct stock quotes (optional) ---------------------------------------------------------
 
   async function alpacaSnapshots(tickers) {
+    const from = key;
+    if (!from) throw new Error('direct quotes are off');
     const symbols = encodeURIComponent(tickers.map(alpacaSymbol).join(','));
+    const who = from.url ? 'The site\u2019s quote service' : 'Alpaca';
     let res;
     try {
-      res = await fetch(`${alpacaUrl}/v2/stocks/snapshots?feed=iex&symbols=${symbols}`, {
-        headers: { 'APCA-API-KEY-ID': key.key, 'APCA-API-SECRET-KEY': key.secret },
+      res = await fetch(from.url ? `${from.url}?symbols=${symbols}` : `${alpacaUrl}/v2/stocks/snapshots?feed=iex&symbols=${symbols}`, {
+        headers: from.url ? {} : { 'APCA-API-KEY-ID': from.key, 'APCA-API-SECRET-KEY': from.secret },
+        cache: 'no-store',
         signal: AbortSignal.timeout(10000),
       });
     } catch {
-      throw new Error('Alpaca could not be reached');
+      throw new Error(`${who} could not be reached`);
     }
-    if (!res.ok) throw Object.assign(new Error(`Alpaca answered HTTP ${res.status}`), { status: res.status });
-    return res.json();
+    if (!res.ok) throw Object.assign(new Error(`${who} answered HTTP ${res.status}`), { status: res.status });
+    try { return await res.json(); } catch { throw new Error(`${who} gave an answer that is not data`); }
   }
 
   /** Fetch one batch. A 400 means some symbol in it is unknown: halve the batch until it is found. */
@@ -384,7 +390,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, log = () =
     let delay = iexOpen() ? DIRECT_POLL_MS : DIRECT_IDLE_POLL_MS;
     try {
       const tickers = [...rows.keys()].filter((t) => !noSymbol.has(t));
-      for (let i = 0; i < tickers.length; i += 100) await loadDirect(tickers.slice(i, i + 100), run);
+      const batch = key?.url ? 300 : 100; // the site's function takes the whole list in one request
+      for (let i = 0; i < tickers.length; i += batch) await loadDirect(tickers.slice(i, i + batch), run);
       if (run !== directRun) return;
       if (tickers.length && !direct.ok) log('direct quotes: IEX via Alpaca is answering');
       if (!tickers.length) delay = DIRECT_POLL_MS; // the list of markets is still loading
@@ -394,7 +401,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, log = () =
       if (run !== directRun) return;
       const denied = e.status === 401 || e.status === 403;
       const message = denied ? `Alpaca rejected the API key (HTTP ${e.status})`
-        : e.status === 429 ? 'Alpaca rate limit reached' : e.message;
+        : e.status === 429 ? 'Alpaca rate limit reached'
+        : e.status === 503 && key?.url ? 'Stock quotes are not set up on this site' : e.message;
       if (message !== direct.error) log('direct quotes:', message);
       direct.ok = false;
       direct.error = message;
@@ -403,9 +411,9 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, log = () =
     setTimeout(() => pollDirect(run), delay);
   }
 
-  /** Switch direct quotes on with { key, secret }, or off with null. */
+  /** Switch direct quotes on with { key, secret } or { url }, or off with null. */
   function setAlpacaKey(next) {
-    key = next?.key && next?.secret ? next : null;
+    key = usable(next);
     directRun++;
     direct.enabled = !!key; direct.ok = false; direct.error = null;
     noSymbol.clear();

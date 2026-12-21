@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Stock vs perp spreads</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11, 11, 11, 0.10);
+    --below: #257de0; --above: #ec4647;              /* diverging pair: perp below / above */
+    --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d; /* status, always with a label */
+    --warn-wash: rgba(251, 179, 21, 0.14); --crit-wash: rgba(220, 60, 61, 0.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10);
+      --below: #338ced; --above: #eb6263;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 24px 40px; background: var(--page); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  .sub { margin: 2px 0 0; color: var(--ink2); }
+
+  .top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 190px; }
+  .tile .k { color: var(--ink2); font-size: 12px; }
+  .tile .v { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .tile .d { color: var(--ink2); font-size: 12px; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink2); flex: none; }
+  .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.crit { background: var(--crit); }
+  .feeds { display: grid; gap: 2px; margin-top: 3px; }
+  .feed { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+  .feed b { font-weight: 500; color: var(--ink2); margin-left: auto; padding-left: 12px; }
+
+  .notice { margin: 16px 0 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
+            background: var(--surface); display: flex; gap: 10px; align-items: flex-start; }
+  .notice .icon { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+                  font-size: 13px; font-weight: 700; color: var(--ink2); border: 1.5px solid var(--axis); margin-top: 1px; }
+  .notice.warn { background: var(--warn-wash); border-color: var(--warn); }
+  .notice.warn .icon { background: var(--warn); border-color: var(--warn); color: #0b0b0b; }
+  .notice.crit { background: var(--crit-wash); border-color: var(--crit); }
+  .notice.crit .icon { background: var(--crit); border-color: var(--crit); color: #ffffff; }
+  .notice p { margin: 0; }
+  .notice p + p { margin-top: 4px; color: var(--ink2); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 16px 0 10px; color: var(--ink2); font-size: 13px; }
+  .controls input[type=search] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis);
+                                 border-radius: 8px; padding: 6px 10px; width: 170px; }
+  .controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .legend { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 10px; border-radius: 3px; }
+
+  /* The box grows with the table (the page scrolls sideways in a narrow window) so the header can stick to the viewport. */
+  .tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: clip; width: max-content; min-width: 100%; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 10px; text-align: right; white-space: nowrap; }
+  thead th { font-weight: 500; font-size: 12px; color: var(--ink2); background: var(--surface); }
+  thead th { position: sticky; z-index: 1; }
+  thead tr.groups th { top: 0; height: 36px; text-align: center; color: var(--ink); font-weight: 600; font-size: 13px; padding-top: 10px; }
+  thead tr.cols th { top: 36px; border-bottom: 1px solid var(--axis); }
+  thead th.sortable { cursor: pointer; user-select: none; }
+  thead th.sortable:hover { color: var(--ink); }
+  thead th[aria-sort]::after { content: " ▼"; font-size: 9px; }
+  thead th[aria-sort=ascending]::after { content: " ▲"; }
+  tbody td, tbody th { border-top: 1px solid var(--grid); }
+  tbody tr:hover > * { background: var(--page); }
+  tbody th { text-align: left; font-weight: 600; }
+  .gs { border-left: 1px solid var(--grid); }  /* group separator */
+  td.na { color: var(--ink2); }
+  td.diff { padding-right: 10px; }
+  /* Two-line value: the main number, and the same thing in another unit underneath. */
+  .nums { display: inline-block; vertical-align: middle; text-align: right; min-width: 50px; line-height: 1.25; }
+  .nums .n, .nums .sub { display: block; }
+  .nums .sub { font-size: 11.5px; color: var(--ink2); }
+  .bar { display: inline-block; position: relative; width: 52px; height: 10px; margin-left: 8px; vertical-align: middle; }
+  .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
+  .bar i { position: absolute; top: 0; bottom: 0; width: 0; }
+  .bar i.above { left: 50%; background: var(--above); border-radius: 0 4px 4px 0; }
+  .bar i.below { right: 50%; background: var(--below); border-radius: 4px 0 0 4px; }
+  .empty td { text-align: center; color: var(--ink2); padding: 28px; }
+
+  /* Stock market closed: the reference columns are venue-derived, mark them as such. */
+  .tag { display: none; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600;
+         background: var(--warn); color: #0b0b0b; }
+  .derived .tag { display: inline-block; }
+  .derived td.ref { font-style: italic; color: var(--ink2); }
+  /* Direct exchange quotes are optional (they need an API key): no column until the server has them. */
+  body:not(.has-direct) .dx { display: none; }
+  td.dx.stale { font-style: italic; color: var(--ink2); }
+  /* A venue's feed is down: dim its columns. */
+  .hl-down .hl, .bn-down .bn, .hl-down .x, .bn-down .x, .server-down tbody { opacity: 0.35; }
+
+  /* Hosted copy only: the reader's own Alpaca key, typed in here and kept in this browser. */
+  .keybtn { font: inherit; font-size: 12px; color: var(--ink); background: none; border: 1px solid var(--axis);
+            border-radius: 6px; padding: 0 7px; cursor: pointer; }
+  .keybtn:hover { background: var(--page); }
+  dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 12px;
+           padding: 18px 20px; width: min(440px, calc(100vw - 32px)); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  dialog h2 { margin: 0 0 6px; font-size: 16px; }
+  dialog p { margin: 0 0 8px; color: var(--ink2); font-size: 13px; }
+  dialog label { display: block; font-size: 12px; color: var(--ink2); margin-top: 10px; }
+  dialog input { display: block; width: 100%; margin-top: 3px; font: inherit; color: var(--ink); background: var(--page);
+                 border: 1px solid var(--axis); border-radius: 8px; padding: 7px 10px; }
+  dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  dialog button { font: inherit; border-radius: 8px; padding: 6px 14px; cursor: pointer; border: 1px solid var(--axis);
+                  background: var(--surface); color: var(--ink); }
+  dialog button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  dialog button.left { margin-right: auto; }
+
+  .tip { position: fixed; z-index: 5; pointer-events: none; background: var(--surface); color: var(--ink);
+         border: 1px solid var(--axis); border-radius: 10px; padding: 10px 12px; font-size: 12.5px;
+         font-variant-numeric: tabular-nums; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); max-width: 460px; }
+  .tip h3 { margin: 0 0 6px; font-size: 14px; }
+  .tip dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+  .tip dt { color: var(--ink2); } .tip dd { margin: 0; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>Stock vs perp spreads</h1>
+    <p class="sub">US stocks against Binance and Hyperliquid perpetuals. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
+  </div>
+  <div class="tiles">
+    <div class="tile">
+      <div class="k">US stock market</div>
+      <div class="v"><span class="dot" id="s-dot"></span><span id="s-label">—</span></div>
+      <div class="d" id="s-detail">connecting…</div>
+    </div>
+    <div class="tile">
+      <div class="k">Feeds</div>
+      <div class="feeds">
+        <div class="feed"><span class="dot" id="f-bn-dot"></span>Binance<b id="f-bn">…</b></div>
+        <div class="feed"><span class="dot" id="f-hl-dot"></span>Hyperliquid<b id="f-hl">…</b></div>
+        <div class="feed"><span class="dot" id="f-dx-dot"></span>Stock exchange (IEX)<b id="f-dx">…</b><button type="button" class="keybtn" id="key-btn" hidden>add key</button></div>
+      </div>
+    </div>
+    <div class="tile">
+      <div class="k">USDC / USDT</div>
+      <div class="v"><span class="dot" id="f-fx-dot"></span><span id="fx">—</span></div>
+      <div class="d">Binance prices are divided by this</div>
+    </div>
+  </div>
+</header>
+
+<div class="notice" id="notice" role="status"><span class="icon" id="notice-icon">i</span><div id="notice-body"><p>Connecting…</p></div></div>
+
+<div class="controls">
+  <input type="search" id="q" placeholder="Filter tickers" aria-label="Filter tickers">
+  <label><input type="checkbox" id="both"> On both venues only</label>
+  <span id="count"></span>
+  <div class="legend" aria-label="Legend">
+    <span><i class="swatch" style="background:var(--below)"></i>below</span>
+    <span><i class="swatch" style="background:var(--above)"></i>above</span>
+    <span>differences in dollars, percent underneath · full bar = 0.20%</span>
+    <span>funding above zero: longs pay shorts</span>
+  </div>
+</div>
+
+<div class="tablewrap">
+  <table id="table">
+    <thead>
+      <tr class="groups">
+        <th></th>
+        <th class="gs dx">Stock exchange <span style="font-weight:400;color:var(--ink2)">· IEX</span></th>
+        <th colspan="4" class="gs bn">Binance <span style="font-weight:400;color:var(--ink2)">· USDT → USDC</span></th>
+        <th colspan="4" class="gs hl">Hyperliquid <span style="font-weight:400;color:var(--ink2)">· USDC</span></th>
+        <th colspan="2" class="gs x">Hyperliquid − Binance</th>
+        <th class="gs"></th>
+      </tr>
+      <tr class="cols">
+        <th class="sortable" data-key="s" style="text-align:left">Ticker</th>
+        <th class="sortable gs dx" data-key="dxPx">Stock price</th>
+        <th class="sortable gs bn" data-key="bnRef"><span class="ref-word">Stock</span> ref (index)<span class="tag">venue-derived</span></th>
+        <th class="sortable bn" data-key="bnMid">Perp mid</th>
+        <th class="sortable bn" data-key="bnPrem" title="Sorts by the percent">Perp − ref</th>
+        <th class="sortable bn" data-key="bnFund">Funding / year</th>
+        <th class="sortable gs hl" data-key="hlRef"><span class="ref-word">Stock</span> ref (oracle)<span class="tag">venue-derived</span></th>
+        <th class="sortable hl" data-key="hlMid">Perp mid</th>
+        <th class="sortable hl" data-key="hlPrem" title="Sorts by the percent">Perp − ref</th>
+        <th class="sortable hl" data-key="hlFund">Funding / year</th>
+        <th class="sortable gs x" data-key="xPerp" title="Sorts by the percent">Perp</th>
+        <th class="sortable x" data-key="xRef" title="Sorts by the percent">Ref</th>
+        <th class="sortable gs" data-key="vol">24h volume</th>
+      </tr>
+    </thead>
+    <tbody id="rows"><tr class="empty"><td colspan="13">Waiting for data…</td></tr></tbody>
+  </table>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+
+<dialog id="key-dialog" aria-labelledby="key-title">
+  <form method="dialog" id="key-form">
+    <h2 id="key-title">Stock exchange quotes</h2>
+    <p>Optional. With your own free Alpaca API key, this page adds a Stock price column with quotes from the IEX stock exchange.</p>
+    <p>The key is kept only in this browser and is sent only to Alpaca (data.alpaca.markets), straight from this page.</p>
+    <label>API key ID <input id="key-id" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+    <label>Secret key <input id="key-secret" type="password" autocomplete="off" spellcheck="false"></label>
+    <div class="actions">
+      <button type="button" class="left" id="key-remove" hidden>Remove key</button>
+      <button type="button" id="key-cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// Local version: the page comes from server.mjs on this computer and reads its stream.
+// Hosted version (any address that is not this computer, or ?mode=browser to try it locally):
+// there is no server, so the page imports engine.mjs and holds the exchange connections itself.
+const IS_LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const BROWSER_MODE = !IS_LOCAL || new URLSearchParams(location.search).get('mode') === 'browser';
+const BAR_FULL_BP = 20; // a full bar is 0.20%
+const FEED_STALE_MS = 15000;
+
+const data = new Map();   // ticker -> raw row from the server: { s, hl: {bid,ask,ref,vol} | null, bn: {...} | null }
+const view = new Map();   // ticker -> { tr, cells, d }  (d = derived numbers, see derive())
+let fx = null;            // USDT per 1 USDC
+let direct = null;        // direct exchange quotes: { enabled, open, ok, error }
+let sortKey = 'vol', sortDir = -1, filterText = '', bothOnly = false, hoverSym = null;
+
+// ---- numbers ----------------------------------------------------------------------------------
+
+const mid = (bid, ask) => (bid == null || ask == null ? null : (bid + ask) / 2);
+const bp = (a, b) => (a == null || b == null || !b ? null : (a / b - 1) * 1e4);
+const minus = (a, b) => (a == null || b == null ? null : a - b);
+// Funding arrives as a fraction per interval (Hyperliquid: 1 hour; Binance: usually 8 hours).
+// Yearly percent, not compounded: rate x intervals per year.
+const perYear = (rate, hours) => (rate == null || !hours ? null : rate * (8760 / hours) * 100);
+
+// Everything is compared in USDC: Hyperliquid quotes in USDC already, Binance (USDT) is divided
+// by the USDC/USDT rate. Cross-venue numbers stay blank until that rate is known.
+function derive(r) {
+  const hlRef = r.hl?.ref ?? null;
+  const hlMid = r.hl ? mid(r.hl.bid, r.hl.ask) : null;
+  const k = fx || 1;
+  const bnRefRaw = r.bn?.ref ?? null;
+  const bnMidRaw = r.bn ? mid(r.bn.bid, r.bn.ask) : null;
+  const bnRef = bnRefRaw == null ? null : bnRefRaw / k;
+  const bnMid = bnMidRaw == null ? null : bnMidRaw / k;
+  // A stock exchange price far from the venues' own reference means the ticker stands for a
+  // different stock there, so it is flagged instead of being passed off as this stock's price.
+  const dx = directPrice(r.dx);
+  const venueRef = hlRef ?? bnRef;
+  if (dx.dxPx != null && venueRef != null && Math.abs(dx.dxPx / venueRef - 1) > 0.2) {
+    dx.dxNote = 'other stock?'; dx.dxLive = false;
+  }
+  return {
+    s: r.s, both: !!(r.hl && r.bn),
+    ...dx,
+    // Each difference is held twice: in dollars (...Gap, the number shown) and as a ratio in
+    // basis points (the percent line, the bar and the sort order).
+    hlRef, hlMid, hlPrem: bp(hlMid, hlRef), hlGap: minus(hlMid, hlRef),
+    bnRef, bnMid, bnPrem: bp(bnMid, bnRef), bnGap: minus(bnMid, bnRef),
+    xPerp: fx ? bp(hlMid, bnMid) : null, xPerpGap: fx ? minus(hlMid, bnMid) : null,
+    xRef: fx ? bp(hlRef, bnRef) : null, xRefGap: fx ? minus(hlRef, bnRef) : null,
+    hlFund: perYear(r.hl?.fund, 1),
+    bnFund: perYear(r.bn?.fund, r.bn?.fundH),
+    vol: (r.hl?.vol || 0) + (r.bn?.vol || 0),
+  };
+}
+
+const fmtPx = (v) => (v == null ? '—' : v.toFixed(v >= 100 ? 2 : v >= 10 ? 3 : 4));
+
+// The stock exchange's own price. While IEX is open and its bid and ask sit close together, the
+// midpoint; otherwise its last trade (a wide or one-sided quote says little about the price).
+function directPrice(x) {
+  if (!x) return { dxPx: null, dxNote: '', dxLive: false };
+  const open = !!direct?.open;
+  const m = mid(x.bid, x.ask);
+  if (open && m != null && (x.ask - x.bid) / m <= 0.005) return { dxPx: m, dxNote: `${fmtPx(x.bid)} / ${fmtPx(x.ask)}`, dxLive: true };
+  if (x.last != null) return { dxPx: x.last, dxNote: (open ? 'last trade ' : 'closed · ') + etTime(x.tt), dxLive: open };
+  return { dxPx: null, dxNote: '', dxLive: false };
+}
+function etTime(ms) { // "16:59 ET", with the weekday once it is from an earlier day
+  if (!ms) return '';
+  return (Date.now() - ms > 20 * 3600e3 ? etClock : etHourMinute).format(ms) + ' ET';
+}
+function signed(v, digits) {
+  const r = Number(v.toFixed(digits));
+  return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(digits);
+}
+// Dollar difference, with one more decimal than the price itself is shown with.
+const fmtGap = (v, px) => (v == null ? '—' : signed(v, px >= 1000 ? 2 : px >= 10 ? 3 : 4));
+const fmtPct = (bps) => (bps == null ? '—' : signed(bps / 100, 3) + '%');            // 1 bp = 0.01%
+const fmtYear = (pct) => (pct == null ? '—' : signed(pct, 1) + '%');
+const fmtRate = (rate, hours) => (rate == null ? '—' : `${signed(rate * 100, 4)}% / ${hours}h`); // the venue's own figure
+function fmtVol(v) {
+  if (!v) return '—';
+  if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
+  return '$' + Math.round(v / 1e3) + 'K';
+}
+
+// ---- table ------------------------------------------------------------------------------------
+
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+const NBSP = '\u00a0'; // keeps the second line's height when there is nothing to show
+
+/** A difference cell: dollars on top, percent underneath, bar sized by the percent. */
+function setDiff(cell, v, gap, px) {
+  setText(cell.n, fmtGap(gap, px));
+  setText(cell.sub, v == null ? NBSP : fmtPct(v));
+  const w = v == null ? 0 : Math.min(Math.abs(v), BAR_FULL_BP) / BAR_FULL_BP * 50;
+  const cls = v == null || w === 0 ? '' : v > 0 ? 'above' : 'below';
+  if (cell.bar.className !== cls) cell.bar.className = cls;
+  const width = w.toFixed(1) + '%';
+  if (cell.bar.style.width !== width) cell.bar.style.width = width;
+}
+
+function makeRow(sym) {
+  const tr = document.createElement('tr');
+  tr.dataset.s = sym;
+  const th = document.createElement('th');
+  th.scope = 'row';
+  th.textContent = sym;
+  tr.append(th);
+  const cells = {};
+  const plain = (key, cls) => { const td = document.createElement('td'); td.className = cls; tr.append(td); cells[key] = td; };
+  const twoLine = (td) => {
+    const nums = document.createElement('span'); nums.className = 'nums';
+    const n = document.createElement('span'); n.className = 'n';
+    const sub = document.createElement('span'); sub.className = 'sub';
+    nums.append(n, sub); td.append(nums);
+    return { td, n, sub };
+  };
+  const diff = (key, cls) => {
+    const td = document.createElement('td'); td.className = 'diff ' + cls;
+    const cell = twoLine(td);
+    const track = document.createElement('span'); track.className = 'bar';
+    cell.bar = document.createElement('i'); track.append(cell.bar);
+    td.append(track); tr.append(td); cells[key] = cell;
+  };
+  const fund = (key, cls) => {
+    const td = document.createElement('td'); td.className = cls;
+    cells[key] = twoLine(td); tr.append(td);
+  };
+  fund('dx', 'gs dx');
+  plain('bnRef', 'ref gs bn'); plain('bnMid', 'bn'); diff('bnPrem', 'bn'); fund('bnFund', 'bn');
+  plain('hlRef', 'ref gs hl'); plain('hlMid', 'hl'); diff('hlPrem', 'hl'); fund('hlFund', 'hl');
+  diff('xPerp', 'gs x'); diff('xRef', 'x');
+  plain('vol', 'gs');
+  const v = { tr, cells, d: null };
+  view.set(sym, v);
+  return v;
+}
+
+function renderRow(sym) {
+  const r = data.get(sym);
+  if (!r) return;
+  const v = view.get(sym) || makeRow(sym);
+  const d = (v.d = derive(r));
+  const c = v.cells;
+  setText(c.dx.n, fmtPx(d.dxPx)); setText(c.dx.sub, d.dxNote || NBSP);
+  c.dx.td.classList.toggle('na', d.dxPx == null);
+  c.dx.td.classList.toggle('stale', d.dxPx != null && !d.dxLive);
+  setText(c.hlRef, fmtPx(d.hlRef)); setText(c.hlMid, fmtPx(d.hlMid)); setDiff(c.hlPrem, d.hlPrem, d.hlGap, d.hlMid);
+  setText(c.bnRef, fmtPx(d.bnRef)); setText(c.bnMid, fmtPx(d.bnMid)); setDiff(c.bnPrem, d.bnPrem, d.bnGap, d.bnMid);
+  setDiff(c.xPerp, d.xPerp, d.xPerpGap, d.hlMid); setDiff(c.xRef, d.xRef, d.xRefGap, d.hlRef);
+  setText(c.hlFund.n, fmtYear(d.hlFund)); setText(c.hlFund.sub, d.hlFund == null ? NBSP : fmtRate(r.hl.fund, 1));
+  setText(c.bnFund.n, fmtYear(d.bnFund)); setText(c.bnFund.sub, d.bnFund == null ? NBSP : fmtRate(r.bn.fund, r.bn.fundH));
+  setText(c.vol, fmtVol(d.vol));
+  for (const k of ['hlRef', 'hlMid']) c[k].classList.toggle('na', !r.hl);
+  for (const k of ['bnRef', 'bnMid']) c[k].classList.toggle('na', !r.bn);
+  c.hlFund.td.classList.toggle('na', d.hlFund == null);
+  c.bnFund.td.classList.toggle('na', d.bnFund == null);
+  if (sym === hoverSym) fillTip();
+}
+
+function renderAll() { for (const sym of data.keys()) renderRow(sym); }
+
+/** Apply filter and sort; rows without a value for the sort column go last. */
+function order() {
+  const q = filterText.trim().toUpperCase();
+  const shown = [];
+  for (const [sym, v] of view) {
+    if (!data.has(sym)) { v.tr.remove(); view.delete(sym); continue; }
+    if ((!q || sym.includes(q)) && (!bothOnly || v.d?.both)) shown.push(v);
+    else v.tr.remove();
+  }
+  shown.sort((a, b) => {
+    const x = a.d?.[sortKey], y = b.d?.[sortKey];
+    if (x == null || y == null) return (x == null) - (y == null) || a.d.s.localeCompare(b.d.s);
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir || a.d.s.localeCompare(b.d.s);
+  });
+  const body = $('rows');
+  if (data.size) body.querySelector('.empty')?.remove();
+  shown.forEach((v, i) => { if (body.children[i] !== v.tr) body.insertBefore(v.tr, body.children[i] || null); });
+  setText($('count'), data.size ? `${shown.length} of ${data.size} tickers` : '');
+  for (const th of document.querySelectorAll('th.sortable')) {
+    if (th.dataset.key === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+  }
+}
+
+for (const th of document.querySelectorAll('th.sortable')) {
+  th.addEventListener('click', () => {
+    const key = th.dataset.key;
+    if (key === sortKey) sortDir = -sortDir;
+    else { sortKey = key; sortDir = key === 's' ? 1 : -1; }
+    order();
+  });
+}
+$('q').addEventListener('input', (e) => { filterText = e.target.value; order(); });
+$('both').addEventListener('change', (e) => { bothOnly = e.target.checked; order(); });
+setInterval(() => { if (sortKey !== 's' && !hoverSym) order(); }, 3000); // keep a live sort current, but not under the cursor
+
+// ---- hover detail -----------------------------------------------------------------------------
+
+function fillTip() {
+  const r = data.get(hoverSym), d = view.get(hoverSym)?.d;
+  const tip = $('tip');
+  if (!r || !d) { tip.hidden = true; return; }
+  const lines = [];
+  if (r.dx && (r.dx.last != null || r.dx.bid != null || r.dx.ask != null)) {
+    lines.push(['IEX exchange', `bid ${fmtPx(r.dx.bid)} · ask ${fmtPx(r.dx.ask)} · last ${fmtPx(r.dx.last)}${r.dx.tt ? ' at ' + etTime(r.dx.tt) : ''}`]);
+  }
+  if (r.bn) {
+    lines.push(['Binance, USDT', `bid ${fmtPx(r.bn.bid)} · ask ${fmtPx(r.bn.ask)} · index ${fmtPx(r.bn.ref)}`]);
+    lines.push(['Binance, USDC', `mid ${fmtPx(d.bnMid)} · index ${fmtPx(d.bnRef)}`]);
+  }
+  if (r.hl) lines.push(['Hyperliquid', `bid ${fmtPx(r.hl.bid)} · ask ${fmtPx(r.hl.ask)} · oracle ${fmtPx(r.hl.ref)}`]);
+  const gap = (v, dollars, px) => `${fmtGap(dollars, px)} · ${fmtPct(v)}`;
+  if (r.bn) lines.push(['BN perp − ref', gap(d.bnPrem, d.bnGap, d.bnMid)]);
+  if (r.hl) lines.push(['HL perp − ref', gap(d.hlPrem, d.hlGap, d.hlMid)]);
+  if (d.both) {
+    lines.push(['HL − BN perp', gap(d.xPerp, d.xPerpGap, d.hlMid)]);
+    lines.push(['HL − BN ref', gap(d.xRef, d.xRefGap, d.hlRef)]);
+  }
+  if (d.bnFund != null) {
+    const next = r.bn.fundNext ? ` · next payment ${untilText(r.bn.fundNext - Date.now())}` : '';
+    lines.push(['BN funding', `${fmtRate(r.bn.fund, r.bn.fundH)} · ${fmtYear(d.bnFund)} a year${next}`]);
+  }
+  if (d.hlFund != null) lines.push(['HL funding', `${fmtRate(r.hl.fund, 1)} · ${fmtYear(d.hlFund)} a year · paid every hour`]);
+  const h = document.createElement('h3'); h.textContent = d.s;
+  const dl = document.createElement('dl');
+  for (const [k, val] of lines) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = val;
+    dl.append(dt, dd);
+  }
+  tip.replaceChildren(h, dl);
+  tip.hidden = false;
+}
+$('rows').addEventListener('mousemove', (e) => {
+  const tr = e.target.closest('tr[data-s]');
+  if (!tr) return;
+  if (tr.dataset.s !== hoverSym) { hoverSym = tr.dataset.s; fillTip(); }
+  const tip = $('tip');
+  const x = Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 8);
+  const y = e.clientY + 18 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 12 : e.clientY + 18;
+  tip.style.left = Math.max(8, x) + 'px';
+  tip.style.top = Math.max(8, y) + 'px';
+});
+const hideTip = () => { hoverSym = null; $('tip').hidden = true; };
+$('rows').addEventListener('mouseleave', hideTip);
+addEventListener('scroll', hideTip, { passive: true }); // rows move under a still cursor; the next mouse move brings it back
+
+// ---- status: session, feeds, notice -----------------------------------------------------------
+
+const etClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const etHourMinute = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function untilText(ms) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 1) return 'in under a minute';
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
+  return 'in ' + (d ? `${d}d ${h}h` : h ? `${h}h ${min}m` : `${min}m`);
+}
+
+function setNotice(kind, icon, paragraphs) {
+  const sig = kind + '|' + paragraphs.join('|');
+  const box = $('notice');
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.className = 'notice ' + kind;
+  $('notice-icon').textContent = icon;
+  $('notice-body').replaceChildren(...paragraphs.map((t, i) => {
+    const p = document.createElement('p');
+    if (i === 0) { const b = document.createElement('b'); b.textContent = t; p.append(b); } else p.textContent = t;
+    return p;
+  }));
+}
+
+function showStatus(m) {
+  const s = m.session;
+  const next = s.next ? `${s.next.label} ${etClock.format(s.next.at)} ET, ${untilText(s.next.at - m.t)}` : '';
+  setText($('s-label'), s.label + (s.early ? ' (closes 13:00)' : ''));
+  setText($('s-detail'), `${s.et} ET · next: ${next}`);
+  $('s-dot').className = 'dot ' + (s.code === 'regular' ? 'good' : s.code === 'closed' ? 'warn' : '');
+  document.body.classList.toggle('derived', !s.stockTrading);
+  for (const w of document.querySelectorAll('.ref-word')) setText(w, s.stockTrading ? 'Stock' : 'Venue');
+
+  const live = (...names) => names.every((n) => m.feeds[n]?.up && m.feeds[n].age != null && m.feeds[n].age < FEED_STALE_MS);
+  const hlUp = live('hl'), bnUp = live('bn', 'bnRef'), fxUp = !!m.feeds.fx?.up && m.fx != null;
+  const chip = (id, up) => { $(id + '-dot').className = 'dot ' + (up ? 'good' : 'crit'); };
+  chip('f-hl', hlUp); setText($('f-hl'), hlUp ? 'live' : 'down');
+  chip('f-bn', bnUp); setText($('f-bn'), bnUp ? 'live' : 'down');
+  chip('f-fx', fxUp); setText($('fx'), m.fx == null ? '—' : m.fx.toFixed(5));
+  document.body.classList.toggle('hl-down', !hlUp);
+  document.body.classList.toggle('bn-down', !bnUp);
+
+  // Direct exchange quotes: off until the server has an API key for them.
+  const dx = m.direct || { enabled: false };
+  const [dxDot, dxText] = !dx.enabled ? ['', BROWSER_MODE ? '' : 'no key'] // hosted: the "add key" button says it
+    : dx.error ? ['crit', 'error']
+    : !dx.ok ? ['', '…']
+    : dx.open ? ['good', 'live'] : ['', 'closed'];
+  $('f-dx-dot').className = 'dot ' + dxDot;
+  setText($('f-dx'), dxText);
+  $('f-dx').title = dx.enabled ? dx.error || ''
+    : BROWSER_MODE ? 'Add your own Alpaca API key to show stock exchange quotes'
+    : 'Add an Alpaca API key to .env to switch this on (see .env.example)';
+  document.body.classList.toggle('has-direct', dx.enabled);
+
+  if (m.error && !data.size) {
+    setNotice('crit', '!', ['Could not load the list of markets', m.error + '. Retrying every few seconds.']);
+  } else if (!s.stockTrading) {
+    setNotice('warn', '!', [
+      `US stocks are not trading (${s.reason}).`,
+      'The reference columns are venue reference prices: Binance\u2019s index and Hyperliquid\u2019s oracle. With no stock market to follow, each venue derives its reference itself, so these are not live stock quotes.',
+      `Stock trading resumes: ${next}.`,
+    ]);
+  } else if (s.code === 'regular') {
+    setNotice('', 'i', ['Regular session.', 'Stocks are trading. The stock reference is each venue\u2019s own price for the stock (Binance index, Hyperliquid oracle), not a direct exchange quote.']);
+  } else {
+    setNotice('', 'i', [
+      `${s.label}: stocks trade thinly outside regular hours.`,
+      'The stock reference is each venue\u2019s own price (Binance index, Hyperliquid oracle). It follows extended-hours quotes where the venue covers the ticker; otherwise it is venue-derived until the regular session.',
+    ]);
+  }
+}
+
+// ---- incoming data ----------------------------------------------------------------------------
+
+function onMessage(m, isSnapshot) {
+  document.body.classList.remove('server-down');
+  const fxChanged = m.fx !== fx;
+  fx = m.fx;
+  const directChanged = !!m.direct?.open !== !!direct?.open; // IEX opening or closing changes every row's price
+  direct = m.direct || null;
+  if (isSnapshot) data.clear();
+  let added = false;
+  for (const r of m.rows) { added ||= !view.has(r.s); data.set(r.s, r); }
+  if (isSnapshot || fxChanged || directChanged) renderAll();
+  else for (const r of m.rows) renderRow(r.s);
+  if (isSnapshot || added) order();
+  showStatus(m);
+}
+
+// ---- local version: the stream from server.mjs ------------------------------------------------
+
+// The page normally comes from the local server and reads /events from it. Opened any other way
+// (the file double-clicked, a static preview), it has no /events of its own, so it also tries the
+// server's default address.
+const DEFAULT_SERVER = 'http://localhost:8787';
+const servers = location.protocol === 'file:' ? [DEFAULT_SERVER]
+  : location.origin === DEFAULT_SERVER ? [''] : ['', DEFAULT_SERVER];
+let everConnected = false;
+
+function connect(i) {
+  const es = new EventSource(servers[i % servers.length] + '/events');
+  es.addEventListener('snapshot', (e) => { everConnected = true; onMessage(JSON.parse(e.data), true); });
+  es.addEventListener('tick', (e) => onMessage(JSON.parse(e.data), false));
+  es.onerror = () => {
+    document.body.classList.add('server-down');
+    if (everConnected) { // the browser retries this address by itself
+      setNotice('crit', '!', ['Lost the connection to the local server.', 'Prices below are frozen. Reconnecting automatically; check that node server.mjs is still running.']);
+      return;
+    }
+    es.close(); // never worked at this address: try the next one
+    setNotice('crit', '!', ['Cannot reach the local server.', `Start it with \u201cnode server.mjs\u201d in the project folder (it serves ${DEFAULT_SERVER}). This page connects by itself once it is running.`]);
+    setTimeout(() => connect(i + 1), 1500);
+  };
+}
+
+// ---- hosted version: the feeds run in this page ----------------------------------------------
+
+const KEY_STORE = 'perps.alpaca'; // the reader's own Alpaca key, kept in this browser only
+function savedKey() {
+  try { const k = JSON.parse(localStorage.getItem(KEY_STORE)); return k?.key && k?.secret ? k : null; } catch { return null; }
+}
+
+async function runInBrowser() {
+  setNotice('', 'i', ['Connecting to the exchanges…']);
+  let engine;
+  try {
+    // Next to this page, whether its address ends in "/perps/", "/perps" or a file name.
+    const path = location.pathname;
+    const folder = path.endsWith('/') ? path : /\.[a-z0-9]+$/i.test(path) ? path.replace(/[^/]*$/, '') : path + '/';
+    const { startEngine } = await import(folder + 'engine.mjs');
+    engine = startEngine({ alpaca: savedKey(), onSnapshot: () => { if (!document.hidden) onMessage(engine.snapshot(), true); } });
+  } catch (e) {
+    setNotice('crit', '!', ['This page could not load its data module.', String(e?.message || e)]);
+    return;
+  }
+  onMessage(engine.snapshot(), true);
+  // A hidden tab keeps its connections but skips the drawing; it redraws in full when shown again.
+  setInterval(() => { if (!document.hidden) onMessage(engine.tick(), false); }, 200);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) onMessage(engine.snapshot(), true); });
+  setupKeyDialog(engine);
+}
+
+function setupKeyDialog(engine) {
+  const dialog = $('key-dialog'), button = $('key-btn');
+  const refresh = () => { button.textContent = savedKey() ? 'key' : 'add key'; $('key-remove').hidden = !savedKey(); };
+  button.hidden = false;
+  refresh();
+  button.addEventListener('click', () => {
+    $('key-id').value = savedKey()?.key || '';
+    $('key-secret').value = '';
+    $('key-secret').placeholder = savedKey() ? 'saved — leave empty to keep it' : '';
+    dialog.showModal();
+  });
+  $('key-cancel').addEventListener('click', () => dialog.close());
+  $('key-remove').addEventListener('click', () => {
+    localStorage.removeItem(KEY_STORE);
+    engine.setAlpacaKey(null);
+    refresh(); dialog.close();
+  });
+  $('key-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const key = $('key-id').value.trim(), secret = $('key-secret').value.trim() || savedKey()?.secret || '';
+    if (!key || !secret) return;
+    try { localStorage.setItem(KEY_STORE, JSON.stringify({ key, secret })); } catch { /* private window: the key lasts until the tab closes */ }
+    engine.setAlpacaKey({ key, secret });
+    refresh(); dialog.close();
+  });
+}
+
+if (BROWSER_MODE) runInBrowser(); else connect(0);
+</script>
+</body>
+</html>

@@ -45,9 +45,19 @@
   /* The mark: two lines leaving one point, perp above (red) and stock below (blue). */
   .mark { flex: none; width: 40px; height: 40px; border-radius: 11px; margin-top: 2px;
           box-shadow: 0 0 0 1px var(--border), var(--shadow); }
-  .brand .by { margin-top: 6px; font-size: 12.5px; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 7px; }
+  .brand .by { margin: 0; font-size: 12.5px; }
   .by a { color: inherit; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; }
   .by a:hover { color: var(--ink); text-decoration-color: currentColor; }
+  /* Share: X opens a ready-made post, WeChat shows a code to scan, the rest copy or hand over the link. */
+  .share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink2); }
+  .sharebtn { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; line-height: 1.5;
+              color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 999px;
+              padding: 2px 10px; cursor: pointer; text-decoration: none; }
+  .sharebtn:hover { border-color: var(--ink2); }
+  .sharebtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .sharebtn svg { width: 12px; height: 12px; flex: none; }
+  .sharebtn[hidden] { display: none; }
 
   .tiles { display: grid; grid-auto-flow: column; background: var(--surface); border: 1px solid var(--border);
            border-radius: 12px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
@@ -157,6 +167,11 @@
                   background: var(--surface); color: var(--ink); }
   dialog button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
   dialog button.left { margin-right: auto; }
+  #wx-dialog { width: min(360px, calc(100vw - 32px)); text-align: center; }
+  #wx-dialog .actions { justify-content: center; flex-wrap: wrap; }
+  /* The code keeps its white card in dark mode too: scanners want dark squares on white. */
+  .qr { display: block; width: 190px; height: 190px; margin: 14px auto 8px; border-radius: 10px; border: 1px solid var(--border); }
+  #wx-dialog .url { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
 
   .tip { position: fixed; z-index: 5; pointer-events: none; background: var(--surface); color: var(--ink);
          border: 1px solid var(--axis); border-radius: 12px; padding: 10px 12px; font-size: 12.5px;
@@ -193,7 +208,16 @@
     <div>
       <h1>Stock vs perp spreads</h1>
       <p class="sub">US stocks against Binance and Hyperliquid perpetuals. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
-      <p class="sub by">Dev: Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
+      <div class="meta">
+        <p class="sub by">Dev: Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
+        <div class="share" role="group" aria-label="Share this page">
+          <span>Share</span>
+          <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%20stocks%20and%20their%20Binance%20and%20Hyperliquid%20perpetuals&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
+          <button type="button" class="sharebtn" id="share-wechat"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.5c-5 0-9 3.3-9 7.4 0 2.3 1.3 4.4 3.3 5.7L5.5 20l3.7-1.9c.9.2 1.8.3 2.8.3 5 0 9-3.3 9-7.5S17 3.5 12 3.5ZM8.7 9.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm6.6 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg>WeChat</button>
+          <button type="button" class="sharebtn" id="share-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Copy link</span></button>
+          <button type="button" class="sharebtn" id="share-more" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>More</button>
+        </div>
+      </div>
     </div>
   </div>
   <div class="tiles">
@@ -278,6 +302,24 @@
       <button type="submit" class="primary">Save</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="wx-dialog" aria-labelledby="wx-title">
+  <h2 id="wx-title">Share on WeChat</h2>
+  <div id="wx-scan">
+    <p>Scan this code with WeChat to open the page, then share it from the ··· menu at the top right.</p>
+    <p lang="zh">微信扫一扫打开本页，再点右上角「···」分享给朋友或朋友圈。</p>
+    <svg class="qr" viewBox="-4 -4 33 33" shape-rendering="crispEdges" role="img" aria-label="QR code for https://stockperp.ai/"><rect x="-4" y="-4" width="33" height="33" fill="#fff"/><path fill="#000" d="M0 0h7v1h-7zM9 0h2v1h-2zM12 0h2v1h-2zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM10 1h2v1h-2zM13 1h3v1h-3zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM15 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM13 3h4v1h-4zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h4v1h-4zM15 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM8 7h2v1h-2zM14 7h1v1h-1zM0 8h1v1h-1zM2 8h5v1h-5zM9 8h2v1h-2zM12 8h5v1h-5zM18 8h5v1h-5zM1 9h1v1h-1zM8 9h4v1h-4zM13 9h1v1h-1zM16 9h2v1h-2zM19 9h1v1h-1zM23 9h1v1h-1zM0 10h2v1h-2zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h3v1h-3zM15 10h7v1h-7zM23 10h2v1h-2zM3 11h1v1h-1zM5 11h1v1h-1zM8 11h2v1h-2zM11 11h2v1h-2zM14 11h3v1h-3zM18 11h1v1h-1zM24 11h1v1h-1zM0 12h4v1h-4zM5 12h2v1h-2zM10 12h1v1h-1zM12 12h2v1h-2zM15 12h1v1h-1zM17 12h4v1h-4zM22 12h3v1h-3zM0 13h2v1h-2zM4 13h1v1h-1zM8 13h1v1h-1zM13 13h1v1h-1zM16 13h1v1h-1zM19 13h1v1h-1zM21 13h1v1h-1zM23 13h1v1h-1zM0 14h1v1h-1zM3 14h1v1h-1zM6 14h3v1h-3zM10 14h6v1h-6zM17 14h1v1h-1zM19 14h3v1h-3zM23 14h2v1h-2zM0 15h1v1h-1zM2 15h4v1h-4zM7 15h1v1h-1zM11 15h1v1h-1zM14 15h2v1h-2zM17 15h1v1h-1zM19 15h2v1h-2zM24 15h1v1h-1zM0 16h1v1h-1zM3 16h4v1h-4zM8 16h2v1h-2zM11 16h1v1h-1zM15 16h6v1h-6zM22 16h1v1h-1zM8 17h2v1h-2zM12 17h2v1h-2zM16 17h1v1h-1zM20 17h2v1h-2zM0 18h7v1h-7zM13 18h2v1h-2zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM22 18h3v1h-3zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM10 19h1v1h-1zM12 19h2v1h-2zM16 19h1v1h-1zM20 19h2v1h-2zM23 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM8 20h2v1h-2zM12 20h1v1h-1zM14 20h7v1h-7zM22 20h3v1h-3zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM8 21h1v1h-1zM16 21h3v1h-3zM20 21h5v1h-5zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM8 22h1v1h-1zM11 22h2v1h-2zM15 22h2v1h-2zM21 22h2v1h-2zM24 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM11 23h1v1h-1zM14 23h3v1h-3zM18 23h4v1h-4zM24 23h1v1h-1zM0 24h7v1h-7zM8 24h1v1h-1zM11 24h1v1h-1zM17 24h1v1h-1zM19 24h6v1h-6z"/></svg>
+    <p class="url">stockperp.ai</p>
+  </div>
+  <div id="wx-inside" hidden>
+    <p>You are already in WeChat: tap ··· at the top right and choose who to send this page to.</p>
+    <p lang="zh">已在微信中打开：点右上角「···」即可分享给朋友或朋友圈。</p>
+  </div>
+  <div class="actions">
+    <button type="button" id="wx-native" hidden>Share from this device</button>
+    <button type="button" id="wx-close">Close</button>
+  </div>
 </dialog>
 
 <script>
@@ -721,6 +763,60 @@ function setupKeyDialog(engine) {
     refresh(); dialog.close();
   });
 }
+
+// ---- sharing ---------------------------------------------------------------------------------
+
+// Every copy of this page (this computer, jianleihan.com/perps) shares the one public address.
+const SHARE_URL = 'https://stockperp.ai/';
+const SHARE_TEXT = 'Stock vs perp spreads: live price differences between US stocks and their Binance and Hyperliquid perpetuals';
+
+function setupShare() {
+  // WeChat has no share link for web pages. Its way in is a code to scan; from inside WeChat the
+  // page is shared with WeChat's own menu.
+  const wx = $('wx-dialog');
+  $('share-wechat').addEventListener('click', () => {
+    const inside = /MicroMessenger/i.test(navigator.userAgent);
+    $('wx-scan').hidden = inside;
+    $('wx-inside').hidden = !inside;
+    wx.showModal();
+  });
+  $('wx-close').addEventListener('click', () => wx.close());
+  wx.addEventListener('click', (e) => { // a click on the dimmed area around the box closes it
+    const r = wx.getBoundingClientRect();
+    if (e.target === wx && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) wx.close();
+  });
+
+  const label = $('share-copy').querySelector('span');
+  let back = 0;
+  $('share-copy').addEventListener('click', async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText(SHARE_URL); } catch { ok = copyByHand(SHARE_URL); }
+    label.textContent = ok ? 'Copied' : 'Copy failed';
+    clearTimeout(back);
+    back = setTimeout(() => { label.textContent = 'Copy link'; }, 1600);
+  });
+
+  // The device's own share sheet where there is one: on a phone it lists WeChat, X and the rest.
+  // It is also offered next to the WeChat code, which a phone cannot scan from its own screen.
+  if (navigator.share) {
+    const hand = () => navigator.share({ title: document.title, text: SHARE_TEXT, url: SHARE_URL }).catch(() => {}); // closed without sharing
+    $('share-more').hidden = false;
+    $('share-more').addEventListener('click', hand);
+    $('wx-native').hidden = false;
+    $('wx-native').addEventListener('click', () => { wx.close(); hand(); });
+  }
+}
+/** For browsers that refuse the clipboard to a page (some in-app browsers). */
+function copyByHand(text) {
+  const box = document.createElement('textarea');
+  box.value = text; box.readOnly = true; box.style.cssText = 'position:fixed;opacity:0';
+  document.body.append(box); box.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
+  box.remove();
+  return ok;
+}
+setupShare();
 
 if (BROWSER_MODE) runInBrowser(); else connect(0);
 </script>

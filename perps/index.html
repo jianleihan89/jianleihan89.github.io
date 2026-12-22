@@ -31,11 +31,17 @@
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 22px 24px 48px; color: var(--ink);
-         background: radial-gradient(720px 300px at 0 0, var(--glow-below), transparent 72%) no-repeat,
-                     radial-gradient(720px 300px at 100% 0, var(--glow-above), transparent 72%) no-repeat,
-                     var(--page);
+  :root { --pad: 24px; }
+  /* The body grows with the table. A table wider than the window scrolls sideways under the
+     header and controls, which stay where they are (.pin). */
+  body { margin: 0; padding: 22px 0 48px var(--pad); width: max-content; min-width: 100%; color: var(--ink);
+         background: var(--page);
          font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  /* The glow in the top corners belongs to the window, not to the (possibly much wider) page. */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+                 background: radial-gradient(720px 300px at 0 0, var(--glow-below), transparent 72%) no-repeat,
+                             radial-gradient(720px 300px at 100% 0, var(--glow-above), transparent 72%) no-repeat; }
+  .pin { position: sticky; left: var(--pad); width: calc(var(--vw, 100vw) - 2 * var(--pad)); } /* --vw: the window's width, set by the script */
   h1 { margin: 0; font-size: 22px; font-weight: 680; letter-spacing: -0.015em; line-height: 1.25; }
   .sub { margin: 2px 0 0; color: var(--ink2); }
 
@@ -74,6 +80,8 @@
   @keyframes ping { from { transform: scale(1); opacity: 0.5; } 70%, to { transform: scale(2.8); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .dot.good::after { display: none; } }
   .feeds { display: grid; gap: 2px; margin-top: 4px; }
+  .feeds.many { grid-template-columns: auto auto; column-gap: 22px; } /* more than three venues on screen */
+  .feeds.many .feed:not([data-v]) { grid-column: 1 / -1; }             /* the stock exchange's line, under both columns */
   .feed { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
   .feed b { font-weight: 500; color: var(--ink2); margin-left: auto; padding-left: 12px; }
 
@@ -95,19 +103,32 @@
   .controls input[type=search]:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
   .controls input[type=checkbox] { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
   .controls label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .controls [hidden] { display: none; }
+  /* Which venues are on screen: Binance and Hyperliquid unless the reader picks otherwise. */
+  .venuesrow { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: inherit; font-size: 12.5px; line-height: 1.5; color: var(--ink); background: var(--surface);
+          border: 1px solid var(--axis); border-radius: 999px; padding: 2px 12px; cursor: pointer; }
+  .chip:hover { border-color: var(--ink2); }
+  .chip[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+  .chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .pairpick { margin-left: 8px; display: flex; align-items: center; gap: 7px; }
+  .pairpick select { font: inherit; font-size: 12.5px; color: var(--ink); background: var(--surface);
+                     border: 1px solid var(--axis); border-radius: 8px; padding: 2px 6px; }
   #count { font-variant-numeric: tabular-nums; }
   .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-left: auto; font-size: 12.5px; }
   .legend span { display: flex; align-items: center; gap: 6px; }
   .swatch { width: 14px; height: 10px; border-radius: 3px; }
 
-  /* The box grows with the table (the page scrolls sideways in a narrow window) so the header can stick to the viewport. */
+  /* The box grows with the table (the page scrolls sideways when it is wider than the window) so the header can stick to the viewport. */
   .tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: clip;
-               width: max-content; min-width: 100%; box-shadow: var(--shadow); }
+               width: max-content; min-width: calc(var(--vw, 100vw) - 2 * var(--pad)); box-shadow: var(--shadow); }
   table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
   th, td { padding: 6px 8px; text-align: right; white-space: nowrap; }
   thead th { font-weight: 500; font-size: 12px; color: var(--ink2); background: var(--band); }
   thead th { position: sticky; z-index: 2; }
   thead tr.groups th { top: 0; height: 36px; text-align: center; color: var(--ink); font-weight: 650; font-size: 13px; padding-top: 10px; }
+  thead tr.groups th span { font-weight: 400; color: var(--ink2); }
   thead tr.cols th { top: 36px; border-bottom: 1px solid var(--axis); padding-bottom: 8px; }
   thead th.sortable { cursor: pointer; user-select: none; }
   thead th.sortable:hover { color: var(--ink); }
@@ -125,7 +146,7 @@
   tbody th { z-index: 1; }  /* above the bars of the cells that slide under it */
   tbody tr:hover th { box-shadow: inset 2px 0 0 var(--ink); }
   .gs { border-left: 1px solid var(--grid); }  /* group separator */
-  .dx.gs, body:not(.has-direct) .bn.gs { border-left: 0; }
+  .dx.gs, body:not(.has-direct) .first.gs { border-left: 0; }
   td.na { color: var(--ink2); }
   td.diff { padding-right: 8px; }
   /* Two-line value: the main number, and the same thing in another unit underneath. */
@@ -147,8 +168,8 @@
   /* Direct exchange quotes are optional (they need an API key): no column until the server has them. */
   body:not(.has-direct) .dx { display: none; }
   td.dx.stale { font-style: italic; color: var(--ink2); }
-  /* A venue's feed is down: dim its columns. */
-  .hl-down .hl, .bn-down .bn, .hl-down .x, .bn-down .x, .server-down tbody { opacity: 0.35; }
+  /* The connection is down: dim the table. One venue down: its columns, through the "dim" style element. */
+  .server-down tbody { opacity: 0.35; }
 
   /* Hosted copy only: the reader's own Alpaca key, typed in here and kept in this browser. */
   .keybtn { font: inherit; font-size: 12px; color: var(--ink); background: none; border: 1px solid var(--axis);
@@ -187,15 +208,18 @@
     .legend { margin-left: 0; }
   }
   @media (max-width: 600px) {
-    body { padding: 16px 14px 40px; }
+    :root { --pad: 14px; }
+    body { padding: 16px 0 40px var(--pad); }
     .mark { width: 34px; height: 34px; border-radius: 9px; }
     h1 { font-size: 20px; }
     tbody th, thead th:first-child { padding-left: 10px; }
   }
 </style>
+<style id="dim"></style>
 </head>
 <body>
 
+<div class="pin">
 <header class="top">
   <div class="brand">
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -207,7 +231,7 @@
     </svg>
     <div>
       <h1>Stock vs perp spreads</h1>
-      <p class="sub">US stocks against Binance and Hyperliquid perpetuals. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
+      <p class="sub">US stocks against <span id="sub-venues">Binance and Hyperliquid</span> perpetuals. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
       <div class="meta">
         <p class="sub by">Dev: Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
         <div class="share" role="group" aria-label="Share this page">
@@ -228,16 +252,14 @@
     </div>
     <div class="tile">
       <div class="k">Feeds</div>
-      <div class="feeds">
-        <div class="feed"><span class="dot" id="f-bn-dot"></span>Binance<b id="f-bn">…</b></div>
-        <div class="feed"><span class="dot" id="f-hl-dot"></span>Hyperliquid<b id="f-hl">…</b></div>
+      <div class="feeds" id="feeds">
         <div class="feed"><span class="dot" id="f-dx-dot"></span>Stock exchange (IEX)<b id="f-dx">…</b><button type="button" class="keybtn" id="key-btn" hidden>add key</button></div>
       </div>
     </div>
     <div class="tile">
       <div class="k">USDC / USDT</div>
       <div class="v"><span class="dot" id="f-fx-dot"></span><span id="fx">—</span></div>
-      <div class="d">Binance prices are divided by this</div>
+      <div class="d">USDT prices are divided by this</div>
     </div>
   </div>
 </header>
@@ -245,8 +267,13 @@
 <div class="notice" id="notice" role="status"><span class="icon" id="notice-icon">i</span><div id="notice-body"><p>Connecting…</p></div></div>
 
 <div class="controls">
+  <div class="venuesrow">
+    <span>Venues</span>
+    <div class="chips" id="venues" role="group" aria-label="Venues to show"></div>
+    <div class="pairpick" id="pairpick" hidden>Compare <select id="pair-a" aria-label="Compare this venue"></select> − <select id="pair-b" aria-label="against this venue"></select></div>
+  </div>
   <input type="search" id="q" placeholder="Filter tickers" aria-label="Filter tickers">
-  <label><input type="checkbox" id="both"> On both venues only</label>
+  <label id="both-label"><input type="checkbox" id="both"> <span id="both-text">On both venues only</span></label>
   <span id="count"></span>
   <div class="legend" aria-label="Legend">
     <span><i class="swatch" style="background:var(--below)"></i>below</span>
@@ -256,33 +283,11 @@
   </div>
 </div>
 
+</div>
+
 <div class="tablewrap">
   <table id="table">
-    <thead>
-      <tr class="groups">
-        <th></th>
-        <th class="gs dx">Stock exchange <span style="font-weight:400;color:var(--ink2)">· IEX</span></th>
-        <th colspan="4" class="gs bn">Binance <span style="font-weight:400;color:var(--ink2)">· USDT → USDC</span></th>
-        <th colspan="4" class="gs hl">Hyperliquid <span style="font-weight:400;color:var(--ink2)">· USDC</span></th>
-        <th colspan="2" class="gs x">Hyperliquid − Binance</th>
-        <th class="gs"></th>
-      </tr>
-      <tr class="cols">
-        <th class="sortable" data-key="s" style="text-align:left">Ticker</th>
-        <th class="sortable gs dx" data-key="dxPx">Stock price</th>
-        <th class="sortable gs bn" data-key="bnRef"><span class="ref-word">Stock</span> ref (index)<span class="tag">venue-derived</span></th>
-        <th class="sortable bn" data-key="bnMid">Perp mid</th>
-        <th class="sortable bn" data-key="bnPrem" title="Sorts by the percent">Perp − ref</th>
-        <th class="sortable bn" data-key="bnFund">Funding / year</th>
-        <th class="sortable gs hl" data-key="hlRef"><span class="ref-word">Stock</span> ref (oracle)<span class="tag">venue-derived</span></th>
-        <th class="sortable hl" data-key="hlMid">Perp mid</th>
-        <th class="sortable hl" data-key="hlPrem" title="Sorts by the percent">Perp − ref</th>
-        <th class="sortable hl" data-key="hlFund">Funding / year</th>
-        <th class="sortable gs x" data-key="xPerp" title="Sorts by the percent">Perp</th>
-        <th class="sortable x" data-key="xRef" title="Sorts by the percent">Ref</th>
-        <th class="sortable gs" data-key="vol">24h volume</th>
-      </tr>
-    </thead>
+    <thead></thead>
     <tbody id="rows"><tr class="empty"><td colspan="13">Waiting for data…</td></tr></tbody>
   </table>
 </div>
@@ -333,51 +338,166 @@ const BROWSER_MODE = !IS_LOCAL || new URLSearchParams(location.search).get('mode
 const BAR_FULL_BP = 20; // a full bar is 0.20%
 const FEED_STALE_MS = 15000;
 
-const data = new Map();   // ticker -> raw row from the server: { s, hl: {bid,ask,ref,vol} | null, bn: {...} | null }
+const data = new Map();   // ticker -> raw row: { s, dx, and under each venue's id a leg {bid,ask,ref,vol,fund,...} | null }
 const view = new Map();   // ticker -> { tr, cells, d }  (d = derived numbers, see derive())
 let fx = null;            // USDT per 1 USDC
 let direct = null;        // direct exchange quotes: { enabled, open, ok, error }
+let lastStatus = null;    // the latest message, to redraw the status when the venues on screen change
 let sortKey = 'vol', sortDir = -1, filterText = '', bothOnly = false, hoverSym = null;
+
+// ---- venues -----------------------------------------------------------------------------------
+
+// Binance and Hyperliquid are shown unless the reader picks otherwise; the choice is kept in this
+// browser. The full list of venues lives in engine.mjs and arrives with the first data; until
+// then (and with an older local server) the page knows these two.
+const BASE_VENUES = [
+  { id: 'bn', name: 'Binance', short: 'BN', quote: 'USDT', ref: 'index' },
+  { id: 'hl', name: 'Hyperliquid', short: 'HL', quote: 'USDC', ref: 'oracle' },
+];
+const DEFAULT_VENUES = ['bn', 'hl'];
+const VENUE_STORE = 'perps.venues', PAIR_STORE = 'perps.pair';
+let venueList = [];       // every venue there is: { id, name, short, quote, ref, optional }
+let shown = [];           // the venues on screen, in the list's order
+let pair = [];            // [a, b]: the two venues the last column group compares, as a − b
+let onVenues = () => {};  // hosted version: tells the engine which optional venues to connect
+
+const venue = (id) => venueList.find((v) => v.id === id);
+const listAnd = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+const stored = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window: lasts until the tab closes */ } };
+
+function initVenues(list) {
+  venueList = list.map((v) => ({ short: v.name, ...v }));
+  const saved = stored(VENUE_STORE);
+  showVenues(Array.isArray(saved) && saved.some((id) => venue(id)) ? saved : DEFAULT_VENUES, stored(PAIR_STORE), false);
+}
+
+/** Put these venues on screen (in the list's order) and rebuild everything that depends on them. */
+function showVenues(ids, wantPair, save = true) {
+  shown = venueList.filter((v) => ids.includes(v.id));
+  if (!shown.length) shown = venueList.filter((v) => DEFAULT_VENUES.includes(v.id));
+  const on = (id) => shown.some((v) => v.id === id);
+  // The comparison: the second venue minus the first; with three or more on screen, the reader's choice.
+  pair = shown.length > 2 && Array.isArray(wantPair) && wantPair.length === 2 && wantPair[0] !== wantPair[1] && wantPair.every(on) ? wantPair
+    : shown.length > 1 ? [shown[1].id, shown[0].id] : [];
+  if (save) { store(VENUE_STORE, shown.map((v) => v.id)); store(PAIR_STORE, pair); }
+
+  drawPicker();
+  buildHead();
+  buildFeedLines();
+  for (const v of view.values()) v.tr.remove(); // the rows have the old columns
+  view.clear();
+  renderAll();
+  order();
+  setText($('sub-venues'), listAnd.format(shown.map((v) => v.name)));
+  $('both-label').hidden = shown.length < 2; // with one venue on screen, every row is on it
+  setText($('both-text'), shown.length === 2 ? 'On both venues only' : `On all ${shown.length} venues only`);
+  if (lastStatus) showStatus(lastStatus);
+  // Last, once the table has its new columns: the engine answers with fresh data straight away.
+  onVenues(shown.filter((v) => v.optional).map((v) => v.id));
+}
+
+function drawPicker() {
+  $('venues').replaceChildren(...venueList.map((v) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.dataset.v = v.id; b.textContent = v.name;
+    b.setAttribute('aria-pressed', String(shown.includes(v)));
+    return b;
+  }));
+  // With three or more venues on screen the reader chooses which two the last columns compare.
+  $('pairpick').hidden = shown.length < 3;
+  for (const [id, i] of [['pair-a', 0], ['pair-b', 1]]) {
+    $(id).replaceChildren(...shown.map((v) => new Option(v.name, v.id, false, v.id === pair[i])));
+  }
+}
+$('venues').addEventListener('click', (e) => {
+  const id = e.target.closest('.chip')?.dataset.v;
+  if (!id) return;
+  const ids = shown.map((v) => v.id);
+  const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+  if (next.length) showVenues(next, pair); // the last venue cannot be switched off
+});
+for (const [id, i] of [['pair-a', 0], ['pair-b', 1]]) {
+  $(id).addEventListener('change', (e) => {
+    const next = [...pair];
+    if (e.target.value === next[1 - i]) next[1 - i] = next[i]; // picked the other side's venue: swap them
+    next[i] = e.target.value;
+    showVenues(shown.map((v) => v.id), next);
+  });
+}
+
+function buildHead() {
+  const groups = ['<th></th>', '<th class="gs dx">Stock exchange <span>· IEX</span></th>'];
+  const cols = ['<th class="sortable" data-key="s" style="text-align:left">Ticker</th>', '<th class="sortable gs dx" data-key="dxPx">Stock price</th>'];
+  shown.forEach((v, i) => {
+    const c = `v-${v.id}`, lead = `gs ${c}${i ? '' : ' first'}`;
+    groups.push(`<th colspan="4" class="${lead}">${v.name} <span>· ${v.quote === 'USDT' ? 'USDT → USDC' : v.quote}</span></th>`);
+    cols.push(
+      `<th class="sortable ${lead}" data-key="${v.id}Ref"><span class="ref-word">Stock</span> ref (${v.ref})<span class="tag">venue-derived</span></th>`,
+      `<th class="sortable ${c}" data-key="${v.id}Mid">Perp mid</th>`,
+      `<th class="sortable ${c}" data-key="${v.id}Prem" title="Sorts by the percent">Perp − ref</th>`,
+      `<th class="sortable ${c}" data-key="${v.id}Fund">Funding / year</th>`,
+    );
+  });
+  if (pair.length) {
+    groups.push(`<th colspan="2" class="gs x">${venue(pair[0]).name} − ${venue(pair[1]).name}</th>`);
+    cols.push('<th class="sortable gs x" data-key="xPerp" title="Sorts by the percent">Perp</th>', '<th class="sortable x" data-key="xRef" title="Sorts by the percent">Ref</th>');
+  }
+  groups.push('<th class="gs"></th>');
+  cols.push('<th class="sortable gs" data-key="vol">24h volume</th>');
+  $('table').tHead.innerHTML = `<tr class="groups">${groups.join('')}</tr><tr class="cols">${cols.join('')}</tr>`;
+  const empty = $('rows').querySelector('.empty td');
+  if (empty) empty.colSpan = cols.length;
+  if (!cols.some((c) => c.includes(`data-key="${sortKey}"`))) { sortKey = 'vol'; sortDir = -1; } // its column is gone
+}
 
 // ---- numbers ----------------------------------------------------------------------------------
 
 const mid = (bid, ask) => (bid == null || ask == null ? null : (bid + ask) / 2);
 const bp = (a, b) => (a == null || b == null || !b ? null : (a / b - 1) * 1e4);
 const minus = (a, b) => (a == null || b == null ? null : a - b);
-// Funding arrives as a fraction per interval (Hyperliquid: 1 hour; Binance: usually 8 hours).
-// Yearly percent, not compounded: rate x intervals per year.
+// Funding arrives as a fraction per interval (Hyperliquid and Lighter: 1 hour; the others: usually
+// 8 hours). Yearly percent, not compounded: rate x intervals per year.
 const perYear = (rate, hours) => (rate == null || !hours ? null : rate * (8760 / hours) * 100);
+const fundHours = (leg) => leg?.fundH || 1; // venues that pay every hour do not send an interval
 
-// Everything is compared in USDC: Hyperliquid quotes in USDC already, Binance (USDT) is divided
-// by the USDC/USDT rate. Cross-venue numbers stay blank until that rate is known.
+// Everything is compared in USDC: venues that quote in USDC are taken as they are, the ones that
+// quote in USDT are divided by the USDC/USDT rate. Numbers across a USDT and a USDC venue stay
+// blank until that rate is known.
 function derive(r) {
-  const hlRef = r.hl?.ref ?? null;
-  const hlMid = r.hl ? mid(r.hl.bid, r.hl.ask) : null;
   const k = fx || 1;
-  const bnRefRaw = r.bn?.ref ?? null;
-  const bnMidRaw = r.bn ? mid(r.bn.bid, r.bn.ask) : null;
-  const bnRef = bnRefRaw == null ? null : bnRefRaw / k;
-  const bnMid = bnMidRaw == null ? null : bnMidRaw / k;
+  const d = { s: r.s, vol: 0, all: true, any: false };
+  for (const v of shown) {
+    const leg = r[v.id] || null, conv = v.quote === 'USDT' ? k : 1;
+    const ref = leg?.ref == null ? null : leg.ref / conv;
+    const m = leg ? mid(leg.bid, leg.ask) : null;
+    const perp = m == null ? null : m / conv;
+    d[v.id + 'Ref'] = ref;
+    d[v.id + 'Mid'] = perp;
+    // Each difference is held twice: in dollars (...Gap, the number shown) and as a ratio in
+    // basis points (the percent line, the bar and the sort order).
+    d[v.id + 'Prem'] = bp(perp, ref);
+    d[v.id + 'Gap'] = minus(perp, ref);
+    d[v.id + 'Fund'] = perYear(leg?.fund, fundHours(leg));
+    d.vol += leg?.vol || 0;
+    if (leg) d.any = true; else d.all = false;
+  }
+  if (pair.length) {
+    const [a, b] = pair;
+    const known = fx || venue(a).quote === venue(b).quote;
+    d.xPerp = known ? bp(d[a + 'Mid'], d[b + 'Mid']) : null;
+    d.xPerpGap = known ? minus(d[a + 'Mid'], d[b + 'Mid']) : null;
+    d.xRef = known ? bp(d[a + 'Ref'], d[b + 'Ref']) : null;
+    d.xRefGap = known ? minus(d[a + 'Ref'], d[b + 'Ref']) : null;
+  }
   // A stock exchange price far from the venues' own reference means the ticker stands for a
   // different stock there, so it is flagged instead of being passed off as this stock's price.
   const dx = directPrice(r.dx);
-  const venueRef = hlRef ?? bnRef;
+  const venueRef = r.hl?.ref ?? (r.bn?.ref == null ? null : r.bn.ref / k) ?? shown.map((v) => d[v.id + 'Ref']).find((x) => x != null);
   if (dx.dxPx != null && venueRef != null && Math.abs(dx.dxPx / venueRef - 1) > 0.2) {
     dx.dxNote = 'other stock?'; dx.dxLive = false;
   }
-  return {
-    s: r.s, both: !!(r.hl && r.bn),
-    ...dx,
-    // Each difference is held twice: in dollars (...Gap, the number shown) and as a ratio in
-    // basis points (the percent line, the bar and the sort order).
-    hlRef, hlMid, hlPrem: bp(hlMid, hlRef), hlGap: minus(hlMid, hlRef),
-    bnRef, bnMid, bnPrem: bp(bnMid, bnRef), bnGap: minus(bnMid, bnRef),
-    xPerp: fx ? bp(hlMid, bnMid) : null, xPerpGap: fx ? minus(hlMid, bnMid) : null,
-    xRef: fx ? bp(hlRef, bnRef) : null, xRefGap: fx ? minus(hlRef, bnRef) : null,
-    hlFund: perYear(r.hl?.fund, 1),
-    bnFund: perYear(r.bn?.fund, r.bn?.fundH),
-    vol: (r.hl?.vol || 0) + (r.bn?.vol || 0),
-  };
+  return Object.assign(d, dx);
 }
 
 const fmtPx = (v) => (v == null ? '—' : v.toFixed(v >= 100 ? 2 : v >= 10 ? 3 : 4));
@@ -457,9 +577,11 @@ function makeRow(sym) {
     cells[key] = twoLine(td); tr.append(td);
   };
   fund('dx', 'gs dx');
-  plain('bnRef', 'ref gs bn'); plain('bnMid', 'bn'); diff('bnPrem', 'bn'); fund('bnFund', 'bn');
-  plain('hlRef', 'ref gs hl'); plain('hlMid', 'hl'); diff('hlPrem', 'hl'); fund('hlFund', 'hl');
-  diff('xPerp', 'gs x'); diff('xRef', 'x');
+  shown.forEach((v, i) => {
+    const c = `v-${v.id}`;
+    plain(v.id + 'Ref', `ref gs ${c}${i ? '' : ' first'}`); plain(v.id + 'Mid', c); diff(v.id + 'Prem', c); fund(v.id + 'Fund', c);
+  });
+  if (pair.length) { diff('xPerp', 'gs x'); diff('xRef', 'x'); }
   plain('vol', 'gs');
   const v = { tr, cells, d: null };
   view.set(sym, v);
@@ -475,16 +597,22 @@ function renderRow(sym) {
   setText(c.dx.n, fmtPx(d.dxPx)); setText(c.dx.sub, d.dxNote || NBSP);
   c.dx.td.classList.toggle('na', d.dxPx == null);
   c.dx.td.classList.toggle('stale', d.dxPx != null && !d.dxLive);
-  setText(c.hlRef, fmtPx(d.hlRef)); setText(c.hlMid, fmtPx(d.hlMid)); setDiff(c.hlPrem, d.hlPrem, d.hlGap, d.hlMid);
-  setText(c.bnRef, fmtPx(d.bnRef)); setText(c.bnMid, fmtPx(d.bnMid)); setDiff(c.bnPrem, d.bnPrem, d.bnGap, d.bnMid);
-  setDiff(c.xPerp, d.xPerp, d.xPerpGap, d.hlMid); setDiff(c.xRef, d.xRef, d.xRefGap, d.hlRef);
-  setText(c.hlFund.n, fmtYear(d.hlFund)); setText(c.hlFund.sub, d.hlFund == null ? NBSP : fmtRate(r.hl.fund, 1));
-  setText(c.bnFund.n, fmtYear(d.bnFund)); setText(c.bnFund.sub, d.bnFund == null ? NBSP : fmtRate(r.bn.fund, r.bn.fundH));
+  for (const { id } of shown) {
+    const leg = r[id], f = d[id + 'Fund'];
+    setText(c[id + 'Ref'], fmtPx(d[id + 'Ref']));
+    setText(c[id + 'Mid'], fmtPx(d[id + 'Mid']));
+    setDiff(c[id + 'Prem'], d[id + 'Prem'], d[id + 'Gap'], d[id + 'Mid']);
+    setText(c[id + 'Fund'].n, fmtYear(f));
+    setText(c[id + 'Fund'].sub, f == null ? NBSP : fmtRate(leg.fund, fundHours(leg)));
+    c[id + 'Ref'].classList.toggle('na', !leg);
+    c[id + 'Mid'].classList.toggle('na', !leg);
+    c[id + 'Fund'].td.classList.toggle('na', f == null);
+  }
+  if (pair.length) {
+    setDiff(c.xPerp, d.xPerp, d.xPerpGap, d[pair[0] + 'Mid']);
+    setDiff(c.xRef, d.xRef, d.xRefGap, d[pair[0] + 'Ref']);
+  }
   setText(c.vol, fmtVol(d.vol));
-  for (const k of ['hlRef', 'hlMid']) c[k].classList.toggle('na', !r.hl);
-  for (const k of ['bnRef', 'bnMid']) c[k].classList.toggle('na', !r.bn);
-  c.hlFund.td.classList.toggle('na', d.hlFund == null);
-  c.bnFund.td.classList.toggle('na', d.bnFund == null);
   if (sym === hoverSym) fillTip();
 }
 
@@ -493,35 +621,36 @@ function renderAll() { for (const sym of data.keys()) renderRow(sym); }
 /** Apply filter and sort; rows without a value for the sort column go last. */
 function order() {
   const q = filterText.trim().toUpperCase();
-  const shown = [];
+  const shownRows = [];
+  let listed = 0; // tickers that at least one venue on screen lists
   for (const [sym, v] of view) {
     if (!data.has(sym)) { v.tr.remove(); view.delete(sym); continue; }
-    if ((!q || sym.includes(q)) && (!bothOnly || v.d?.both)) shown.push(v);
+    if (v.d?.any) listed++;
+    if (v.d?.any && (!q || sym.includes(q)) && (!bothOnly || v.d.all)) shownRows.push(v); // rows no venue on screen lists stay out
     else v.tr.remove();
   }
-  shown.sort((a, b) => {
+  shownRows.sort((a, b) => {
     const x = a.d?.[sortKey], y = b.d?.[sortKey];
     if (x == null || y == null) return (x == null) - (y == null) || a.d.s.localeCompare(b.d.s);
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir || a.d.s.localeCompare(b.d.s);
   });
   const body = $('rows');
   if (data.size) body.querySelector('.empty')?.remove();
-  shown.forEach((v, i) => { if (body.children[i] !== v.tr) body.insertBefore(v.tr, body.children[i] || null); });
-  setText($('count'), data.size ? `${shown.length} of ${data.size} tickers` : '');
+  shownRows.forEach((v, i) => { if (body.children[i] !== v.tr) body.insertBefore(v.tr, body.children[i] || null); });
+  setText($('count'), data.size ? `${shownRows.length} of ${listed} tickers` : '');
   for (const th of document.querySelectorAll('th.sortable')) {
     if (th.dataset.key === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
     else th.removeAttribute('aria-sort');
   }
 }
 
-for (const th of document.querySelectorAll('th.sortable')) {
-  th.addEventListener('click', () => {
-    const key = th.dataset.key;
-    if (key === sortKey) sortDir = -sortDir;
-    else { sortKey = key; sortDir = key === 's' ? 1 : -1; }
-    order();
-  });
-}
+$('table').tHead.addEventListener('click', (e) => { // the header is rebuilt when the venues change
+  const key = e.target.closest('th.sortable')?.dataset.key;
+  if (!key) return;
+  if (key === sortKey) sortDir = -sortDir;
+  else { sortKey = key; sortDir = key === 's' ? 1 : -1; }
+  order();
+});
 $('q').addEventListener('input', (e) => { filterText = e.target.value; order(); });
 $('both').addEventListener('change', (e) => { bothOnly = e.target.checked; order(); });
 setInterval(() => { if (sortKey !== 's' && !hoverSym) order(); }, 3000); // keep a live sort current, but not under the cursor
@@ -536,23 +665,29 @@ function fillTip() {
   if (r.dx && (r.dx.last != null || r.dx.bid != null || r.dx.ask != null)) {
     lines.push(['IEX exchange', `bid ${fmtPx(r.dx.bid)} · ask ${fmtPx(r.dx.ask)} · last ${fmtPx(r.dx.last)}${r.dx.tt ? ' at ' + etTime(r.dx.tt) : ''}`]);
   }
-  if (r.bn) {
-    lines.push(['Binance, USDT', `bid ${fmtPx(r.bn.bid)} · ask ${fmtPx(r.bn.ask)} · index ${fmtPx(r.bn.ref)}`]);
-    lines.push(['Binance, USDC', `mid ${fmtPx(d.bnMid)} · index ${fmtPx(d.bnRef)}`]);
+  const listed = shown.filter((v) => r[v.id]);
+  for (const v of listed) {
+    const leg = r[v.id], quotes = `bid ${fmtPx(leg.bid)} · ask ${fmtPx(leg.ask)} · ${v.ref} ${fmtPx(leg.ref)}`;
+    if (v.quote === 'USDT') {
+      lines.push([`${v.name}, USDT`, quotes]);
+      lines.push([`${v.name}, USDC`, `mid ${fmtPx(d[v.id + 'Mid'])} · ${v.ref} ${fmtPx(d[v.id + 'Ref'])}`]);
+    } else {
+      lines.push([v.name, quotes]);
+    }
   }
-  if (r.hl) lines.push(['Hyperliquid', `bid ${fmtPx(r.hl.bid)} · ask ${fmtPx(r.hl.ask)} · oracle ${fmtPx(r.hl.ref)}`]);
   const gap = (v, dollars, px) => `${fmtGap(dollars, px)} · ${fmtPct(v)}`;
-  if (r.bn) lines.push(['BN perp − ref', gap(d.bnPrem, d.bnGap, d.bnMid)]);
-  if (r.hl) lines.push(['HL perp − ref', gap(d.hlPrem, d.hlGap, d.hlMid)]);
-  if (d.both) {
-    lines.push(['HL − BN perp', gap(d.xPerp, d.xPerpGap, d.hlMid)]);
-    lines.push(['HL − BN ref', gap(d.xRef, d.xRefGap, d.hlRef)]);
+  for (const v of listed) lines.push([`${v.short} perp − ref`, gap(d[v.id + 'Prem'], d[v.id + 'Gap'], d[v.id + 'Mid'])]);
+  if (pair.length && r[pair[0]] && r[pair[1]]) {
+    const [a, b] = pair, names = `${venue(a).short} − ${venue(b).short}`;
+    lines.push([`${names} perp`, gap(d.xPerp, d.xPerpGap, d[a + 'Mid'])]);
+    lines.push([`${names} ref`, gap(d.xRef, d.xRefGap, d[a + 'Ref'])]);
   }
-  if (d.bnFund != null) {
-    const next = r.bn.fundNext ? ` · next payment ${untilText(r.bn.fundNext - Date.now())}` : '';
-    lines.push(['BN funding', `${fmtRate(r.bn.fund, r.bn.fundH)} · ${fmtYear(d.bnFund)} a year${next}`]);
+  for (const v of listed) {
+    const leg = r[v.id], year = d[v.id + 'Fund'];
+    if (year == null) continue;
+    const when = leg.fundNext ? ` · next payment ${untilText(leg.fundNext - Date.now())}` : fundHours(leg) === 1 ? ' · paid every hour' : '';
+    lines.push([`${v.short} funding`, `${fmtRate(leg.fund, fundHours(leg))} · ${fmtYear(year)} a year${when}`]);
   }
-  if (d.hlFund != null) lines.push(['HL funding', `${fmtRate(r.hl.fund, 1)} · ${fmtYear(d.hlFund)} a year · paid every hour`]);
   const h = document.createElement('h3'); h.textContent = d.s;
   const dl = document.createElement('dl');
   for (const [k, val] of lines) {
@@ -602,7 +737,23 @@ function setNotice(kind, icon, paragraphs) {
   }));
 }
 
+/** One line per venue on screen in the Feeds tile, above the stock exchange's line. */
+function buildFeedLines() {
+  const box = $('feeds');
+  for (const old of box.querySelectorAll('.feed[data-v]')) old.remove();
+  box.prepend(...shown.map((v) => {
+    const line = document.createElement('div');
+    line.className = 'feed'; line.dataset.v = v.id;
+    const dot = document.createElement('span'); dot.className = 'dot';
+    const state = document.createElement('b'); state.textContent = '…';
+    line.append(dot, v.name, state);
+    return line;
+  }));
+  box.classList.toggle('many', shown.length > 3);
+}
+
 function showStatus(m) {
+  lastStatus = m;
   const s = m.session;
   const next = s.next ? `${s.next.label} ${etClock.format(s.next.at)} ET, ${untilText(s.next.at - m.t)}` : '';
   setText($('s-label'), s.label + (s.early ? ' (closes 13:00)' : ''));
@@ -611,14 +762,23 @@ function showStatus(m) {
   document.body.classList.toggle('derived', !s.stockTrading);
   for (const w of document.querySelectorAll('.ref-word')) setText(w, s.stockTrading ? 'Stock' : 'Venue');
 
-  const live = (...names) => names.every((n) => m.feeds[n]?.up && m.feeds[n].age != null && m.feeds[n].age < FEED_STALE_MS);
-  const hlUp = live('hl'), bnUp = live('bn', 'bnRef'), fxUp = !!m.feeds.fx?.up && m.fx != null;
-  const chip = (id, up) => { $(id + '-dot').className = 'dot ' + (up ? 'good' : 'crit'); };
-  chip('f-hl', hlUp); setText($('f-hl'), hlUp ? 'live' : 'down');
-  chip('f-bn', bnUp); setText($('f-bn'), bnUp ? 'live' : 'down');
-  chip('f-fx', fxUp); setText($('fx'), m.fx == null ? '—' : m.fx.toFixed(5));
-  document.body.classList.toggle('hl-down', !hlUp);
-  document.body.classList.toggle('bn-down', !bnUp);
+  // Venues: live, down, or (just switched on) still connecting.
+  const down = [];
+  for (const v of shown) {
+    const st = m.venues?.[v.id], line = $('feeds').querySelector(`.feed[data-v="${v.id}"]`);
+    const loading = !st || (!st.up && !st.error && m.t - st.since < FEED_STALE_MS); // just switched on: still connecting
+    const [dot, text] = st?.up ? ['good', 'live'] : loading ? ['', '…'] : st.error ? ['crit', 'error'] : ['crit', 'down'];
+    if (!st?.up) down.push(v.id);
+    line.firstChild.className = 'dot ' + dot;
+    setText(line.lastChild, text);
+    line.lastChild.title = st?.error || (st?.n != null && st.up ? `Lists ${st.n} of this page\u2019s tickers` : ''); // on the state, so the line still reads as the venue's name
+  }
+  // A venue whose feed is down: dim its columns, and the comparison if it is part of it.
+  const dim = down.map((id) => `.v-${id}`).concat(pair.some((id) => down.includes(id)) ? ['.x'] : []).join(', ');
+  setText($('dim'), dim && `${dim} { opacity: 0.35; }`);
+  const fxUp = !!m.feeds.fx?.up && m.fx != null;
+  $('f-fx-dot').className = 'dot ' + (fxUp ? 'good' : 'crit');
+  setText($('fx'), m.fx == null ? '—' : m.fx.toFixed(5));
 
   // Direct exchange quotes: off until the server has an API key for them.
   const dx = m.direct || { enabled: false };
@@ -633,20 +793,21 @@ function showStatus(m) {
     : 'Add an Alpaca API key to .env to switch this on (see .env.example)';
   document.body.classList.toggle('has-direct', dx.enabled);
 
+  const refs = shown.map((v) => `${v.name} ${v.ref}`).join(', ');
   if (m.error && !data.size) {
     setNotice('crit', '!', ['Could not load the list of markets', m.error + '. Retrying every few seconds.']);
   } else if (!s.stockTrading) {
     setNotice('warn', '!', [
       `US stocks are not trading (${s.reason}).`,
-      'The reference columns are venue reference prices: Binance\u2019s index and Hyperliquid\u2019s oracle. With no stock market to follow, each venue derives its reference itself, so these are not live stock quotes.',
+      `The reference columns are venue reference prices: ${listAnd.format(shown.map((v) => `${v.name}\u2019s ${v.ref}`))}. With no stock market to follow, each venue derives its reference itself, so these are not live stock quotes.`,
       `Stock trading resumes: ${next}.`,
     ]);
   } else if (s.code === 'regular') {
-    setNotice('', 'i', ['Regular session.', 'Stocks are trading. The stock reference is each venue\u2019s own price for the stock (Binance index, Hyperliquid oracle), not a direct exchange quote.']);
+    setNotice('', 'i', ['Regular session.', `Stocks are trading. The stock reference is each venue\u2019s own price for the stock (${refs}), not a direct exchange quote.`]);
   } else {
     setNotice('', 'i', [
       `${s.label}: stocks trade thinly outside regular hours.`,
-      'The stock reference is each venue\u2019s own price (Binance index, Hyperliquid oracle). It follows extended-hours quotes where the venue covers the ticker; otherwise it is venue-derived until the regular session.',
+      `The stock reference is each venue\u2019s own price (${refs}). It follows extended-hours quotes where the venue covers the ticker; otherwise it is venue-derived until the regular session.`,
     ]);
   }
 }
@@ -655,6 +816,7 @@ function showStatus(m) {
 
 function onMessage(m, isSnapshot) {
   document.body.classList.remove('server-down');
+  if (m.venueList && m.venueList.length !== venueList.length) initVenues(m.venueList); // the full list of venues
   const fxChanged = m.fx !== fx;
   fx = m.fx;
   const directChanged = !!m.direct?.open !== !!direct?.open; // IEX opening or closing changes every row's price
@@ -667,6 +829,14 @@ function onMessage(m, isSnapshot) {
   if (isSnapshot || added) order();
   showStatus(m);
 }
+
+initVenues(BASE_VENUES);
+
+// The header and controls keep the window's width while a wide table scrolls sideways under them.
+const fitWindow = () => document.documentElement.style.setProperty('--vw', document.documentElement.clientWidth + 'px');
+fitWindow();
+addEventListener('resize', fitWindow);
+new ResizeObserver(fitWindow).observe(document.documentElement); // a scrollbar appearing changes the width without a resize
 
 // ---- local version: the stream from server.mjs ------------------------------------------------
 
@@ -708,18 +878,21 @@ async function runInBrowser() {
     // Next to this page, whether its address ends in "/perps/", "/perps" or a file name.
     const path = location.pathname;
     const folder = path.endsWith('/') ? path : /\.[a-z0-9]+$/i.test(path) ? path.replace(/[^/]*$/, '') : path + '/';
-    const { startEngine } = await import(folder + 'engine.mjs');
+    const { startEngine, VENUES } = await import(folder + 'engine.mjs');
+    if (VENUES) initVenues(VENUES); // the reader's saved choice decides which venues to connect
     // Stock exchange quotes: from the site's own function if it has a key, else from a key typed
     // into this browser.
     siteQuotes = await siteHasQuotes(folder + 'api/stock');
     engine = startEngine({
       alpaca: siteQuotes ? { url: folder + 'api/stock' } : savedKey(),
+      venues: shown.filter((v) => v.optional).map((v) => v.id),
       onSnapshot: () => { if (!document.hidden) onMessage(engine.snapshot(), true); },
     });
   } catch (e) {
     setNotice('crit', '!', ['This page could not load its data module.', String(e?.message || e)]);
     return;
   }
+  onVenues = (ids) => engine.setVenues?.(ids); // only the venues on screen stay connected
   onMessage(engine.snapshot(), true);
   // A hidden tab keeps its connections but skips the drawing; it redraws in full when shown again.
   setInterval(() => { if (!document.hidden) onMessage(engine.tick(), false); }, 200);

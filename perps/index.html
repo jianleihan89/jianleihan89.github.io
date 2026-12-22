@@ -50,7 +50,7 @@
      header and controls, which stay where they are (.pin). */
   body { margin: 0; padding: 22px 0 48px var(--pad); width: max-content; min-width: 100%; color: var(--ink);
          background: var(--page);
-         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
   /* The glow in the top corners belongs to the window, not to the (possibly much wider) page. */
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
                  background: radial-gradient(720px 300px at 0 0, var(--glow-below), transparent 72%) no-repeat,
@@ -78,6 +78,9 @@
   .sharebtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
   .sharebtn svg { width: 12px; height: 12px; flex: none; }
   .sharebtn[hidden] { display: none; }
+  /* Language: the one in use is filled in. */
+  .langs { display: flex; gap: 4px; }
+  .sharebtn[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 
   .tiles { display: grid; grid-auto-flow: column; background: var(--surface); border: 1px solid var(--border);
            border-radius: 12px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
@@ -247,56 +250,60 @@
       </g>
     </svg>
     <div>
-      <h1>Stock vs perp spreads</h1>
-      <p class="sub">US stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
+      <h1 data-t="h1">Stock vs perp spreads</h1>
+      <p class="sub"><span data-t="sub1">US stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price</span><span class="dx" data-t="sub2">; Stock price = quote from the IEX stock exchange</span><span data-t="stop">.</span></p>
       <div class="meta">
         <p class="sub by">Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
-        <div class="share" role="group" aria-label="Share this page">
-          <span>Share</span>
+        <div class="share" role="group" aria-label="Share this page" data-t-aria="shareGroup">
+          <span data-t="share">Share</span>
           <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%20stocks%20and%20their%20perpetuals%20on%20Binance%2C%20Hyperliquid%20and%20other%20venues&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
-          <button type="button" class="sharebtn" id="share-wechat"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.5c-5 0-9 3.3-9 7.4 0 2.3 1.3 4.4 3.3 5.7L5.5 20l3.7-1.9c.9.2 1.8.3 2.8.3 5 0 9-3.3 9-7.5S17 3.5 12 3.5ZM8.7 9.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm6.6 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg>WeChat</button>
-          <button type="button" class="sharebtn" id="share-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Copy link</span></button>
-          <button type="button" class="sharebtn" id="share-more" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>More</button>
+          <button type="button" class="sharebtn" id="share-wechat"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.5c-5 0-9 3.3-9 7.4 0 2.3 1.3 4.4 3.3 5.7L5.5 20l3.7-1.9c.9.2 1.8.3 2.8.3 5 0 9-3.3 9-7.5S17 3.5 12 3.5ZM8.7 9.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm6.6 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg><span data-t="wechat">WeChat</span></button>
+          <button type="button" class="sharebtn" id="share-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span data-t="copyLink">Copy link</span></button>
+          <button type="button" class="sharebtn" id="share-more" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg><span data-t="more">More</span></button>
+        </div>
+        <div class="langs" id="langs" role="group" aria-label="Language" data-t-aria="langGroup">
+          <button type="button" class="sharebtn langbtn" data-lang="en" lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="sharebtn langbtn" data-lang="zh" lang="zh" aria-pressed="false">中文</button>
         </div>
       </div>
     </div>
   </div>
   <div class="tiles">
     <div class="tile">
-      <div class="k">US stock market</div>
+      <div class="k" data-t="market">US stock market</div>
       <div class="v"><span class="dot" id="s-dot"></span><span id="s-label">—</span></div>
-      <div class="d" id="s-detail">connecting…</div>
+      <div class="d" id="s-detail" data-t="connecting">connecting…</div>
     </div>
     <div class="tile">
-      <div class="k">Feeds</div>
+      <div class="k" data-t="feeds">Feeds</div>
       <div class="feeds" id="feeds">
-        <div class="feed"><span class="dot" id="f-dx-dot"></span>Stock exchange (IEX)<b id="f-dx">…</b><button type="button" class="keybtn" id="key-btn" hidden>add key</button></div>
+        <div class="feed"><span class="dot" id="f-dx-dot"></span><span data-t="iex">Stock exchange (IEX)</span><b id="f-dx">…</b><button type="button" class="keybtn" id="key-btn" hidden>add key</button></div>
       </div>
     </div>
     <div class="tile">
       <div class="k">USDC / USDT</div>
       <div class="v"><span class="dot" id="f-fx-dot"></span><span id="fx">—</span></div>
-      <div class="d">USDT prices are divided by this</div>
+      <div class="d" data-t="fxNote">USDT prices are divided by this</div>
     </div>
   </div>
 </header>
 
-<div class="notice" id="notice" role="status"><span class="icon" id="notice-icon">i</span><div id="notice-body"><p>Connecting…</p></div></div>
+<div class="notice" id="notice" role="status"><span class="icon" id="notice-icon">i</span><div id="notice-body"><p data-t="connectingNotice">Connecting…</p></div></div>
 
 <div class="controls">
   <div class="venuesrow">
-    <span>Venues</span>
-    <div class="chips" id="venues" role="group" aria-label="Venues to show"></div>
-    <div class="pairpick" id="pairpick" hidden>Compare <select id="pair-a" aria-label="Compare this venue"></select> − <select id="pair-b" aria-label="against this venue"></select></div>
+    <span data-t="venues">Venues</span>
+    <div class="chips" id="venues" role="group" aria-label="Venues to show" data-t-aria="venuesGroup"></div>
+    <div class="pairpick" id="pairpick" hidden><span data-t="compare">Compare</span> <select id="pair-a" aria-label="Compare this venue" data-t-aria="compareA"></select> − <select id="pair-b" aria-label="against this venue" data-t-aria="compareB"></select></div>
   </div>
-  <input type="search" id="q" placeholder="Filter tickers" aria-label="Filter tickers">
+  <input type="search" id="q" placeholder="Filter tickers" aria-label="Filter tickers" data-t-ph="filter" data-t-aria="filter">
   <label id="both-label"><input type="checkbox" id="both"> <span id="both-text">On both venues only</span></label>
   <span id="count"></span>
-  <div class="legend" aria-label="Legend">
-    <span><i class="swatch" style="background:var(--below)"></i>below</span>
-    <span><i class="swatch" style="background:var(--above)"></i>above</span>
-    <span>differences in dollars, percent underneath · full bar = 0.20%</span>
-    <span>funding above zero: longs pay shorts</span>
+  <div class="legend" aria-label="Legend" data-t-aria="legend">
+    <span><i class="swatch" style="background:var(--below)"></i><span data-t="below">below</span></span>
+    <span><i class="swatch" style="background:var(--above)"></i><span data-t="above">above</span></span>
+    <span data-t="legendDiff">differences in dollars, percent underneath · full bar = 0.20%</span>
+    <span data-t="legendFund">funding above zero: longs pay shorts</span>
   </div>
 </div>
 
@@ -305,7 +312,7 @@
 <div class="tablewrap">
   <table id="table">
     <thead></thead>
-    <tbody id="rows"><tr class="empty"><td colspan="13">Waiting for data…</td></tr></tbody>
+    <tbody id="rows"><tr class="empty"><td colspan="13" data-t="waiting">Waiting for data…</td></tr></tbody>
   </table>
 </div>
 
@@ -313,34 +320,32 @@
 
 <dialog id="key-dialog" aria-labelledby="key-title">
   <form method="dialog" id="key-form">
-    <h2 id="key-title">Stock exchange quotes</h2>
-    <p>Optional. With your own free Alpaca API key, this page adds a Stock price column with quotes from the IEX stock exchange.</p>
-    <p>The key is kept only in this browser and is sent only to Alpaca (data.alpaca.markets), straight from this page.</p>
-    <label>API key ID <input id="key-id" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
-    <label>Secret key <input id="key-secret" type="password" autocomplete="off" spellcheck="false"></label>
+    <h2 id="key-title" data-t="keyTitle">Stock exchange quotes</h2>
+    <p data-t="keyP1">Optional. With your own free Alpaca API key, this page adds a Stock price column with quotes from the IEX stock exchange.</p>
+    <p data-t="keyP2">The key is kept only in this browser and is sent only to Alpaca (data.alpaca.markets), straight from this page.</p>
+    <label><span data-t="keyId">API key ID</span> <input id="key-id" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+    <label><span data-t="keySecret">Secret key</span> <input id="key-secret" type="password" autocomplete="off" spellcheck="false"></label>
     <div class="actions">
-      <button type="button" class="left" id="key-remove" hidden>Remove key</button>
-      <button type="button" id="key-cancel">Cancel</button>
-      <button type="submit" class="primary">Save</button>
+      <button type="button" class="left" id="key-remove" hidden data-t="keyRemove">Remove key</button>
+      <button type="button" id="key-cancel" data-t="cancel">Cancel</button>
+      <button type="submit" class="primary" data-t="save">Save</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="wx-dialog" aria-labelledby="wx-title">
-  <h2 id="wx-title">Share on WeChat</h2>
+  <h2 id="wx-title" data-t="wxTitle">Share on WeChat</h2>
   <div id="wx-scan">
-    <p>Scan this code with WeChat to open the page, then share it from the ··· menu at the top right.</p>
-    <p lang="zh">微信扫一扫打开本页，再点右上角「···」分享给朋友或朋友圈。</p>
+    <p data-t="wxScan">Scan this code with WeChat to open the page, then share it from the ··· menu at the top right.</p>
     <svg class="qr" viewBox="-4 -4 33 33" shape-rendering="crispEdges" role="img" aria-label="QR code for https://stockperp.ai/"><rect x="-4" y="-4" width="33" height="33" fill="#fff"/><path fill="#000" d="M0 0h7v1h-7zM9 0h2v1h-2zM12 0h2v1h-2zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM10 1h2v1h-2zM13 1h3v1h-3zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM15 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM13 3h4v1h-4zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h4v1h-4zM15 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM8 7h2v1h-2zM14 7h1v1h-1zM0 8h1v1h-1zM2 8h5v1h-5zM9 8h2v1h-2zM12 8h5v1h-5zM18 8h5v1h-5zM1 9h1v1h-1zM8 9h4v1h-4zM13 9h1v1h-1zM16 9h2v1h-2zM19 9h1v1h-1zM23 9h1v1h-1zM0 10h2v1h-2zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h3v1h-3zM15 10h7v1h-7zM23 10h2v1h-2zM3 11h1v1h-1zM5 11h1v1h-1zM8 11h2v1h-2zM11 11h2v1h-2zM14 11h3v1h-3zM18 11h1v1h-1zM24 11h1v1h-1zM0 12h4v1h-4zM5 12h2v1h-2zM10 12h1v1h-1zM12 12h2v1h-2zM15 12h1v1h-1zM17 12h4v1h-4zM22 12h3v1h-3zM0 13h2v1h-2zM4 13h1v1h-1zM8 13h1v1h-1zM13 13h1v1h-1zM16 13h1v1h-1zM19 13h1v1h-1zM21 13h1v1h-1zM23 13h1v1h-1zM0 14h1v1h-1zM3 14h1v1h-1zM6 14h3v1h-3zM10 14h6v1h-6zM17 14h1v1h-1zM19 14h3v1h-3zM23 14h2v1h-2zM0 15h1v1h-1zM2 15h4v1h-4zM7 15h1v1h-1zM11 15h1v1h-1zM14 15h2v1h-2zM17 15h1v1h-1zM19 15h2v1h-2zM24 15h1v1h-1zM0 16h1v1h-1zM3 16h4v1h-4zM8 16h2v1h-2zM11 16h1v1h-1zM15 16h6v1h-6zM22 16h1v1h-1zM8 17h2v1h-2zM12 17h2v1h-2zM16 17h1v1h-1zM20 17h2v1h-2zM0 18h7v1h-7zM13 18h2v1h-2zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM22 18h3v1h-3zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM10 19h1v1h-1zM12 19h2v1h-2zM16 19h1v1h-1zM20 19h2v1h-2zM23 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM8 20h2v1h-2zM12 20h1v1h-1zM14 20h7v1h-7zM22 20h3v1h-3zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM8 21h1v1h-1zM16 21h3v1h-3zM20 21h5v1h-5zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM8 22h1v1h-1zM11 22h2v1h-2zM15 22h2v1h-2zM21 22h2v1h-2zM24 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM11 23h1v1h-1zM14 23h3v1h-3zM18 23h4v1h-4zM24 23h1v1h-1zM0 24h7v1h-7zM8 24h1v1h-1zM11 24h1v1h-1zM17 24h1v1h-1zM19 24h6v1h-6z"/></svg>
     <p class="url">stockperp.ai</p>
   </div>
   <div id="wx-inside" hidden>
-    <p>You are already in WeChat: tap ··· at the top right and choose who to send this page to.</p>
-    <p lang="zh">已在微信中打开：点右上角「···」即可分享给朋友或朋友圈。</p>
+    <p data-t="wxInside">You are already in WeChat: tap ··· at the top right and choose who to send this page to.</p>
   </div>
   <div class="actions">
-    <button type="button" id="wx-native" hidden>Share from this device</button>
-    <button type="button" id="wx-close">Close</button>
+    <button type="button" id="wx-native" hidden data-t="wxNative">Share from this device</button>
+    <button type="button" id="wx-close" data-t="close">Close</button>
   </div>
 </dialog>
 
@@ -362,6 +367,234 @@ let direct = null;        // direct exchange quotes: { enabled, open, ok, error 
 let lastStatus = null;    // the latest message, to redraw the status when the venues on screen change
 let sortKey = 'vol', sortDir = -1, filterText = '', bothOnly = false, hoverSym = null;
 
+// ---- language ---------------------------------------------------------------------------------
+
+// English and Chinese. The reader's choice is kept in this browser; without one the browser's own
+// language decides, and ?lang=zh or ?lang=en in the address overrides both. Venue names, tickers
+// and numbers are the same in both.
+const stored = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window: lasts until the tab closes */ } };
+const LANG_STORE = 'perps.lang';
+// Every copy of this page (this computer, jianleihan.com/perps) shares the one public address.
+const SHARE_URL = 'https://stockperp.ai/';
+const HOLIDAYS_ZH = {
+  "New Year's Day": '元旦', 'Martin Luther King Jr. Day': '马丁·路德·金纪念日', "Presidents' Day": '总统日',
+  'Good Friday': '耶稣受难日', 'Memorial Day': '阵亡将士纪念日', Juneteenth: '六月节', 'Independence Day': '独立日',
+  'Labor Day': '劳动节', Thanksgiving: '感恩节', 'Christmas Day': '圣诞节',
+};
+const TEXT = {
+  en: {
+    title: 'Stock vs perp spreads',
+    h1: 'Stock vs perp spreads',
+    sub1: "US stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price",
+    sub2: '; Stock price = quote from the IEX stock exchange',
+    stop: '.',
+    shareGroup: 'Share this page', share: 'Share', wechat: 'WeChat', copyLink: 'Copy link', copied: 'Copied', copyFailed: 'Copy failed', more: 'More',
+    shareText: 'Stock vs perp spreads: live price differences between US stocks and their perpetuals on Binance, Hyperliquid and other venues',
+    langGroup: 'Language',
+    market: 'US stock market', connecting: 'connecting…', feeds: 'Feeds', iex: 'Stock exchange (IEX)', addKey: 'add key', key: 'key',
+    fxNote: 'USDT prices are divided by this',
+    connectingNotice: 'Connecting…',
+    venues: 'Venues', venuesGroup: 'Venues to show', compare: 'Compare', compareA: 'Compare this venue', compareB: 'against this venue',
+    filter: 'Filter tickers',
+    bothOnly: (n) => (n === 2 ? 'On both venues only' : `On all ${n} venues only`),
+    count: (onScreen, listed) => `${onScreen} of ${listed} tickers`,
+    legend: 'Legend', below: 'below', above: 'above',
+    legendDiff: 'differences in dollars, percent underneath · full bar = 0.20%',
+    legendFund: 'funding above zero: longs pay shorts',
+    waiting: 'Waiting for data…',
+    // the table
+    ticker: 'Ticker', exchange: 'Stock exchange', stockPrice: 'Stock price',
+    refStock: 'Stock', refVenue: 'Venue', refRest: (ref) => ` ref (${ref})`,
+    refName: { index: 'index', oracle: 'oracle' }, refLong: { index: 'index', oracle: 'oracle' },
+    tag: 'venue-derived', perpMid: 'Perp mid', perpRef: 'Perp − ref', fundYear: 'Funding / year', sortPct: 'Sorts by the percent',
+    perp: 'Perp', ref: 'Ref', vol: '24h volume',
+    et: (clock) => `${clock} ET`,
+    lastTrade: (when) => `last trade ${when}`, closedAt: (when) => `closed · ${when}`, otherStock: 'other stock?',
+    rate: (pct, hours) => `${pct}% / ${hours}h`,
+    // the hover detail
+    tipIex: 'IEX exchange',
+    tipIexLine: (bid, ask, last, when) => `bid ${bid} · ask ${ask} · last ${last}${when && ' at ' + when}`,
+    tipQuotes: (bid, ask, ref, px) => `bid ${bid} · ask ${ask} · ${ref} ${px}`,
+    tipIn: (name, currency) => `${name}, ${currency}`,
+    tipMid: (mid, ref, px) => `mid ${mid} · ${ref} ${px}`,
+    tipPrem: (name) => `${name} perp − ref`, tipXPerp: (names) => `${names} perp`, tipXRef: (names) => `${names} ref`,
+    tipFund: (name) => `${name} funding`,
+    tipFundLine: (rate, year, when) => `${rate} · ${year} a year${when}`,
+    nextPayment: (until) => ` · next payment ${until}`, hourly: ' · paid every hour',
+    until: (d, h, min, total) => (total < 1 ? 'in under a minute' : 'in ' + (d ? `${d}d ${h}h` : h ? `${h}h ${min}m` : `${min}m`)),
+    // the status tiles and the notice
+    session: { regular: 'Regular session', pre: 'Pre-market', post: 'After-hours', overnight: 'Overnight session', closed: 'Market closed' },
+    early: ' (closes 13:00)',
+    sDetail: (clock, next) => `${clock} ET\nNext: ${next}`,
+    next: (session, clock, until) => `${session} ${clock} ET, ${until}`,
+    live: 'live', down: 'down', error: 'error', closed: 'closed', noKey: 'no key',
+    lists: (n) => `Lists ${n} of this page\u2019s tickers`,
+    dxHintHosted: 'Add your own Alpaca API key to show stock exchange quotes',
+    dxHintLocal: 'Add an Alpaca API key to .env to switch this on (see .env.example)',
+    reason: (r) => r,
+    refOf: (name, ref) => `${name} ${ref}`, refOfs: (name, ref) => `${name}\u2019s ${ref}`, comma: ', ',
+    nLoadFail: 'Could not load the list of markets', nLoadFail2: (err) => `${err}. Retrying every few seconds.`,
+    nClosed: (reason) => `US stocks are not trading (${reason}).`,
+    nClosed2: (refs) => `The reference columns are venue reference prices: ${refs}. With no stock market to follow, each venue derives its reference itself, so these are not live stock quotes.`,
+    nClosed3: (next) => `Stock trading resumes: ${next}.`,
+    nRegular: 'Regular session.',
+    nRegular2: (refs) => `Stocks are trading. The stock reference is each venue\u2019s own price for the stock (${refs}), not a direct exchange quote.`,
+    nExtended: (session) => `${session}: stocks trade thinly outside regular hours.`,
+    nExtended2: (refs) => `The stock reference is each venue\u2019s own price (${refs}). It follows extended-hours quotes where the venue covers the ticker; otherwise it is venue-derived until the regular session.`,
+    nLost: 'Lost the connection to the local server.',
+    nLost2: 'Prices below are frozen. Reconnecting automatically; check that node server.mjs is still running.',
+    nNoServer: 'Cannot reach the local server.',
+    nNoServer2: (url) => `Start it with \u201cnode server.mjs\u201d in the project folder (it serves ${url}). This page connects by itself once it is running.`,
+    nConnecting: 'Connecting to the exchanges…',
+    nModule: 'This page could not load its data module.',
+    // the dialogs
+    keyTitle: 'Stock exchange quotes',
+    keyP1: 'Optional. With your own free Alpaca API key, this page adds a Stock price column with quotes from the IEX stock exchange.',
+    keyP2: 'The key is kept only in this browser and is sent only to Alpaca (data.alpaca.markets), straight from this page.',
+    keyId: 'API key ID', keySecret: 'Secret key', keyRemove: 'Remove key', cancel: 'Cancel', save: 'Save',
+    keySaved: 'saved — leave empty to keep it',
+    wxTitle: 'Share on WeChat',
+    wxScan: 'Scan this code with WeChat to open the page, then share it from the ··· menu at the top right.',
+    wxInside: 'You are already in WeChat: tap ··· at the top right and choose who to send this page to.',
+    wxNative: 'Share from this device', close: 'Close',
+  },
+  zh: {
+    title: '美股与永续合约价差',
+    h1: '美股与永续合约价差',
+    sub1: '美股与 Binance、Hyperliquid 等平台永续合约之间的实时价差。股票参考价 = 各平台自己的参考价格',
+    sub2: '；股票价格 = IEX 交易所的报价',
+    stop: '。',
+    shareGroup: '分享本页', share: '分享', wechat: '微信', copyLink: '复制链接', copied: '已复制', copyFailed: '复制失败', more: '更多',
+    shareText: '美股与永续合约价差：美股与 Binance、Hyperliquid 等平台永续合约之间的实时价差',
+    langGroup: '语言',
+    market: '美股市场', connecting: '连接中…', feeds: '数据源', iex: '证券交易所（IEX）', addKey: '添加密钥', key: '密钥',
+    fxNote: 'USDT 计价的价格均除以该汇率',
+    connectingNotice: '连接中…',
+    venues: '交易平台', venuesGroup: '要显示的交易平台', compare: '对比', compareA: '对比的平台', compareB: '被对比的平台',
+    filter: '筛选代码',
+    bothOnly: (n) => (n === 2 ? '只看两个平台都有的' : `只看 ${n} 个平台都有的`),
+    count: (onScreen, listed) => `${onScreen} / ${listed} 个代码`,
+    legend: '图例', below: '低于', above: '高于',
+    legendDiff: '价差以美元计，下方为百分比 · 满格 = 0.20%',
+    legendFund: '资金费率为正：多头付给空头',
+    waiting: '等待数据…',
+    ticker: '代码', exchange: '证券交易所', stockPrice: '股票价格',
+    refStock: '股票', refVenue: '平台', refRest: (ref) => `参考价（${ref}）`,
+    refName: { index: '指数', oracle: '预言机' }, refLong: { index: '指数价', oracle: '预言机价' },
+    tag: '平台推算', perpMid: '合约中间价', perpRef: '合约 − 参考价', fundYear: '资金费率 / 年', sortPct: '按百分比排序',
+    perp: '合约', ref: '参考价', vol: '24小时成交额',
+    et: (clock) => `美东 ${clock}`,
+    lastTrade: (when) => `最新成交 · ${when}`, closedAt: (when) => `已收盘 · ${when}`, otherStock: '或为其他股票',
+    rate: (pct, hours) => `${pct}% / ${hours}小时`,
+    tipIex: 'IEX 交易所',
+    tipIexLine: (bid, ask, last, when) => `买 ${bid} · 卖 ${ask} · 最新 ${last}${when && '（' + when + '）'}`,
+    tipQuotes: (bid, ask, ref, px) => `买 ${bid} · 卖 ${ask} · ${ref} ${px}`,
+    tipIn: (name, currency) => `${name}（${currency}）`,
+    tipMid: (mid, ref, px) => `中间价 ${mid} · ${ref} ${px}`,
+    tipPrem: (name) => `${name} 合约 − 参考价`, tipXPerp: (names) => `${names} 合约`, tipXRef: (names) => `${names} 参考价`,
+    tipFund: (name) => `${name} 资金费率`,
+    tipFundLine: (rate, year, when) => `${rate} · 年化 ${year}${when}`,
+    nextPayment: (until) => ` · 下次结算：${until}`, hourly: ' · 每小时结算',
+    until: (d, h, min, total) => (total < 1 ? '不到 1 分钟后' : (d ? `${d} 天 ${h} 小时` : h ? `${h} 小时 ${min} 分钟` : `${min} 分钟`) + '后'),
+    session: { regular: '常规交易时段', pre: '盘前交易', post: '盘后交易', overnight: '夜盘交易', closed: '休市' },
+    early: '（13:00 提前收盘）',
+    sDetail: (clock, next) => `美东时间 ${clock}\n下一时段：${next}`,
+    next: (session, clock, until) => `${session}，美东 ${clock}，${until}`,
+    live: '实时', down: '中断', error: '出错', closed: '休市', noKey: '无密钥',
+    lists: (n) => `该平台覆盖本页 ${n} 个代码`,
+    dxHintHosted: '填入你自己的 Alpaca API 密钥，即可显示交易所报价',
+    dxHintLocal: '在 .env 中填入 Alpaca API 密钥即可开启（见 .env.example）',
+    reason: (r) => (r === 'weekend' ? '周末' : r === 'early close' ? '提前收盘'
+      : r?.startsWith('holiday: ') ? '假日：' + (HOLIDAYS_ZH[r.slice(9)] || r.slice(9)) : r),
+    refOf: (name, ref) => `${name} ${ref}`, refOfs: (name, ref) => `${name} 的${ref}`, comma: '、',
+    nLoadFail: '无法加载市场列表', nLoadFail2: (err) => `${err}。每隔几秒自动重试。`,
+    nClosed: (reason) => `美股目前休市（${reason}）。`,
+    nClosed2: (refs) => `参考价各列显示的是平台参考价：${refs}。没有股市行情可以跟踪时，各平台自行推算参考价，因此它们不是实时的股票报价。`,
+    nClosed3: (next) => `股票恢复交易：${next}。`,
+    nRegular: '常规交易时段。',
+    nRegular2: (refs) => `股票正在交易。股票参考价是各平台自己给出的股票价格（${refs}），并非交易所的直接报价。`,
+    nExtended: (session) => `${session}：常规时段以外，股票成交清淡。`,
+    nExtended2: (refs) => `股票参考价是各平台自己的价格（${refs}）。平台覆盖该代码时，参考价跟随盘前、盘后和夜盘的报价；否则在常规时段开始前由平台自行推算。`,
+    nLost: '与本地服务器的连接已断开。',
+    nLost2: '下方价格已停止更新。正在自动重连；请确认 node server.mjs 仍在运行。',
+    nNoServer: '无法连接本地服务器。',
+    nNoServer2: (url) => `请在项目文件夹中运行“node server.mjs”（地址为 ${url}）。服务器启动后，本页会自动连接。`,
+    nConnecting: '正在连接各交易平台…',
+    nModule: '本页无法加载数据模块。',
+    keyTitle: '交易所报价',
+    keyP1: '可选。填入你自己的免费 Alpaca API 密钥后，本页会增加“股票价格”一列，显示 IEX 交易所的报价。',
+    keyP2: '密钥只保存在本浏览器中，并且只由本页直接发送给 Alpaca（data.alpaca.markets）。',
+    keyId: 'API 密钥 ID', keySecret: '私密密钥', keyRemove: '删除密钥', cancel: '取消', save: '保存',
+    keySaved: '已保存，留空则保持不变',
+    wxTitle: '分享到微信',
+    wxScan: '微信扫一扫打开本页，再点右上角「···」分享给朋友或朋友圈。',
+    wxInside: '已在微信中打开：点右上角「···」即可分享给朋友或朋友圈。',
+    wxNative: '用本机分享', close: '关闭',
+  },
+};
+const knownLang = (l) => typeof l === 'string' && Object.hasOwn(TEXT, l);
+let lang = (() => {
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (knownLang(asked)) return asked;
+  const saved = stored(LANG_STORE);
+  if (knownLang(saved)) return saved;
+  return /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+})();
+/** The text for a key in the reader's language; some take values to put in. */
+const t = (key, ...values) => {
+  const s = TEXT[lang][key] ?? TEXT.en[key];
+  return typeof s === 'function' ? s(...values) : s;
+};
+// Dates and lists per language. All times on the page are New York time.
+const AND = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+const FORMATS = Object.fromEntries(Object.keys(TEXT).map((l) => {
+  const locale = l === 'zh' ? 'zh-CN' : 'en-US';
+  const make = (parts) => new Intl.DateTimeFormat(locale, { timeZone: 'America/New_York', hourCycle: 'h23', ...parts });
+  const day = make({ weekday: 'short' }), time = make({ hour: '2-digit', minute: '2-digit' }), timeSec = make({ hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return [l, {
+    time: (ms) => time.format(ms),                                  // 16:59
+    dayTime: (ms) => `${day.format(ms)} ${time.format(ms)}`,        // Tue 04:00, 周二 04:00
+    dayTimeSec: (ms) => `${day.format(ms)} ${timeSec.format(ms)}`,
+    list: l === 'zh' ? (items) => items.join('、') : (items) => AND.format(items), // "a, b and c"; in Chinese the names are Latin, so no 和
+  }];
+}));
+const fmt = () => FORMATS[lang];
+const refName = (v) => t('refName')[v.ref] || v.ref; // what a venue's reference price is, in a heading
+const refLong = (v) => t('refLong')[v.ref] || v.ref; // and in a sentence
+let refreshKeyButton = () => {};                     // hosted version: the "add key" button's text
+
+/** Put the fixed text of the page (everything marked data-t…) into the reader's language. */
+function applyStatic() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('title');
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  for (const el of document.querySelectorAll('[data-t-aria]')) el.setAttribute('aria-label', t(el.dataset.tAria));
+  for (const el of document.querySelectorAll('[data-t-ph]')) el.placeholder = t(el.dataset.tPh);
+  $('share-x').href = `https://x.com/intent/tweet?text=${encodeURIComponent(t('shareText'))}&url=${encodeURIComponent(SHARE_URL)}`;
+  for (const b of document.querySelectorAll('.langbtn')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+}
+
+function setLang(next) {
+  if (!knownLang(next) || next === lang) return;
+  lang = next;
+  store(LANG_STORE, lang);
+  const url = new URL(location.href);
+  if (url.searchParams.has('lang')) { url.searchParams.set('lang', lang); history.replaceState(null, '', url); } // keep the address in step
+  const notice = lastNotice;
+  applyStatic();
+  // The table's header and cell notes, the counts and the status carry text too. The venues on
+  // screen and their connections stay as they are.
+  buildHead();
+  renderAll();
+  order();
+  setText($('both-text'), t('bothOnly', shown.length));
+  if (lastStatus) showStatus(lastStatus);
+  if (notice) setNotice(notice.kind, notice.icon, notice.make); // the notice that was up, e.g. a lost connection
+  refreshKeyButton();
+}
+$('langs').addEventListener('click', (e) => setLang(e.target.closest('.langbtn')?.dataset.lang));
+
 // ---- venues -----------------------------------------------------------------------------------
 
 // Binance and Hyperliquid are shown unless the reader picks otherwise; the choice is kept in this
@@ -379,9 +612,6 @@ let pair = [];            // [a, b]: the two venues the last column group compar
 let onVenues = () => {};  // hosted version: tells the engine which optional venues to connect
 
 const venue = (id) => venueList.find((v) => v.id === id);
-const listAnd = new Intl.ListFormat('en-GB', { type: 'conjunction' });
-const stored = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window: lasts until the tab closes */ } };
 
 function initVenues(list) {
   venueList = list.map((v) => ({ short: v.name, ...v }));
@@ -407,7 +637,7 @@ function showVenues(ids, wantPair, save = true) {
   renderAll();
   order();
   $('both-label').hidden = shown.length < 2; // with one venue on screen, every row is on it
-  setText($('both-text'), shown.length === 2 ? 'On both venues only' : `On all ${shown.length} venues only`);
+  setText($('both-text'), t('bothOnly', shown.length));
   if (lastStatus) showStatus(lastStatus);
   // Last, once the table has its new columns: the engine answers with fresh data straight away.
   onVenues(shown.filter((v) => v.optional).map((v) => v.id));
@@ -443,24 +673,24 @@ for (const [id, i] of [['pair-a', 0], ['pair-b', 1]]) {
 }
 
 function buildHead() {
-  const groups = ['<th></th>', '<th class="gs dx">Stock exchange <span>· IEX</span></th>'];
-  const cols = ['<th class="sortable" data-key="s" style="text-align:left">Ticker</th>', '<th class="sortable gs dx" data-key="dxPx">Stock price</th>'];
+  const groups = ['<th></th>', `<th class="gs dx">${t('exchange')} <span>· IEX</span></th>`];
+  const cols = [`<th class="sortable" data-key="s" style="text-align:left">${t('ticker')}</th>`, `<th class="sortable gs dx" data-key="dxPx">${t('stockPrice')}</th>`];
   shown.forEach((v, i) => {
     const c = `v-${v.id}`, lead = `gs ${c}${i ? '' : ' first'}`;
     groups.push(`<th colspan="4" class="${lead}">${v.name} <span>· ${v.quote === 'USDT' ? 'USDT → USDC' : v.quote}</span></th>`);
     cols.push(
-      `<th class="sortable ${lead}" data-key="${v.id}Ref"><span class="ref-word">Stock</span> ref (${v.ref})<span class="tag">venue-derived</span></th>`,
-      `<th class="sortable ${c}" data-key="${v.id}Mid">Perp mid</th>`,
-      `<th class="sortable ${c}" data-key="${v.id}Prem" title="Sorts by the percent">Perp − ref</th>`,
-      `<th class="sortable ${c}" data-key="${v.id}Fund">Funding / year</th>`,
+      `<th class="sortable ${lead}" data-key="${v.id}Ref"><span class="ref-word">${t('refStock')}</span>${t('refRest', refName(v))}<span class="tag">${t('tag')}</span></th>`,
+      `<th class="sortable ${c}" data-key="${v.id}Mid">${t('perpMid')}</th>`,
+      `<th class="sortable ${c}" data-key="${v.id}Prem" title="${t('sortPct')}">${t('perpRef')}</th>`,
+      `<th class="sortable ${c}" data-key="${v.id}Fund">${t('fundYear')}</th>`,
     );
   });
   if (pair.length) {
     groups.push(`<th colspan="2" class="gs x">${venue(pair[0]).name} − ${venue(pair[1]).name}</th>`);
-    cols.push('<th class="sortable gs x" data-key="xPerp" title="Sorts by the percent">Perp</th>', '<th class="sortable x" data-key="xRef" title="Sorts by the percent">Ref</th>');
+    cols.push(`<th class="sortable gs x" data-key="xPerp" title="${t('sortPct')}">${t('perp')}</th>`, `<th class="sortable x" data-key="xRef" title="${t('sortPct')}">${t('ref')}</th>`);
   }
   groups.push('<th class="gs"></th>');
-  cols.push('<th class="sortable gs" data-key="vol">24h volume</th>');
+  cols.push(`<th class="sortable gs" data-key="vol">${t('vol')}</th>`);
   $('table').tHead.innerHTML = `<tr class="groups">${groups.join('')}</tr><tr class="cols">${cols.join('')}</tr>`;
   const empty = $('rows').querySelector('.empty td');
   if (empty) empty.colSpan = cols.length;
@@ -511,7 +741,7 @@ function derive(r) {
   const dx = directPrice(r.dx);
   const venueRef = r.hl?.ref ?? (r.bn?.ref == null ? null : r.bn.ref / k) ?? shown.map((v) => d[v.id + 'Ref']).find((x) => x != null);
   if (dx.dxPx != null && venueRef != null && Math.abs(dx.dxPx / venueRef - 1) > 0.2) {
-    dx.dxNote = 'other stock?'; dx.dxLive = false;
+    dx.dxNote = t('otherStock'); dx.dxLive = false;
   }
   return Object.assign(d, dx);
 }
@@ -525,12 +755,12 @@ function directPrice(x) {
   const open = !!direct?.open;
   const m = mid(x.bid, x.ask);
   if (open && m != null && (x.ask - x.bid) / m <= 0.005) return { dxPx: m, dxNote: `${fmtPx(x.bid)} / ${fmtPx(x.ask)}`, dxLive: true };
-  if (x.last != null) return { dxPx: x.last, dxNote: (open ? 'last trade ' : 'closed · ') + etTime(x.tt), dxLive: open };
+  if (x.last != null) return { dxPx: x.last, dxNote: t(open ? 'lastTrade' : 'closedAt', etTime(x.tt)), dxLive: open };
   return { dxPx: null, dxNote: '', dxLive: false };
 }
 function etTime(ms) { // "16:59 ET", with the weekday once it is from an earlier day
   if (!ms) return '';
-  return (Date.now() - ms > 20 * 3600e3 ? etClock : etHourMinute).format(ms) + ' ET';
+  return t('et', (Date.now() - ms > 20 * 3600e3 ? fmt().dayTime : fmt().time)(ms));
 }
 function signed(v, digits) {
   const r = Number(v.toFixed(digits));
@@ -540,7 +770,7 @@ function signed(v, digits) {
 const fmtGap = (v, px) => (v == null ? '—' : signed(v, px >= 1000 ? 2 : px >= 10 ? 3 : 4));
 const fmtPct = (bps) => (bps == null ? '—' : signed(bps / 100, 3) + '%');            // 1 bp = 0.01%
 const fmtYear = (pct) => (pct == null ? '—' : signed(pct, 1) + '%');
-const fmtRate = (rate, hours) => (rate == null ? '—' : `${signed(rate * 100, 4)}% / ${hours}h`); // the venue's own figure
+const fmtRate = (rate, hours) => (rate == null ? '—' : t('rate', signed(rate * 100, 4), hours)); // the venue's own figure
 function fmtVol(v) {
   if (!v) return '—';
   if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
@@ -653,7 +883,7 @@ function order() {
   const body = $('rows');
   if (data.size) body.querySelector('.empty')?.remove();
   shownRows.forEach((v, i) => { if (body.children[i] !== v.tr) body.insertBefore(v.tr, body.children[i] || null); });
-  setText($('count'), data.size ? `${shownRows.length} of ${listed} tickers` : '');
+  setText($('count'), data.size ? t('count', shownRows.length, listed) : '');
   for (const th of document.querySelectorAll('th.sortable')) {
     if (th.dataset.key === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
     else th.removeAttribute('aria-sort');
@@ -679,30 +909,30 @@ function fillTip() {
   if (!r || !d) { tip.hidden = true; return; }
   const lines = [];
   if (r.dx && (r.dx.last != null || r.dx.bid != null || r.dx.ask != null)) {
-    lines.push(['IEX exchange', `bid ${fmtPx(r.dx.bid)} · ask ${fmtPx(r.dx.ask)} · last ${fmtPx(r.dx.last)}${r.dx.tt ? ' at ' + etTime(r.dx.tt) : ''}`]);
+    lines.push([t('tipIex'), t('tipIexLine', fmtPx(r.dx.bid), fmtPx(r.dx.ask), fmtPx(r.dx.last), r.dx.tt ? etTime(r.dx.tt) : '')]);
   }
   const listed = shown.filter((v) => r[v.id]);
   for (const v of listed) {
-    const leg = r[v.id], quotes = `bid ${fmtPx(leg.bid)} · ask ${fmtPx(leg.ask)} · ${v.ref} ${fmtPx(leg.ref)}`;
+    const leg = r[v.id], quotes = t('tipQuotes', fmtPx(leg.bid), fmtPx(leg.ask), refName(v), fmtPx(leg.ref));
     if (v.quote === 'USDT') {
-      lines.push([`${v.name}, USDT`, quotes]);
-      lines.push([`${v.name}, USDC`, `mid ${fmtPx(d[v.id + 'Mid'])} · ${v.ref} ${fmtPx(d[v.id + 'Ref'])}`]);
+      lines.push([t('tipIn', v.name, 'USDT'), quotes]);
+      lines.push([t('tipIn', v.name, 'USDC'), t('tipMid', fmtPx(d[v.id + 'Mid']), refName(v), fmtPx(d[v.id + 'Ref']))]);
     } else {
       lines.push([v.name, quotes]);
     }
   }
   const gap = (v, dollars, px) => `${fmtGap(dollars, px)} · ${fmtPct(v)}`;
-  for (const v of listed) lines.push([`${v.short} perp − ref`, gap(d[v.id + 'Prem'], d[v.id + 'Gap'], d[v.id + 'Mid'])]);
+  for (const v of listed) lines.push([t('tipPrem', v.short), gap(d[v.id + 'Prem'], d[v.id + 'Gap'], d[v.id + 'Mid'])]);
   if (pair.length && r[pair[0]] && r[pair[1]]) {
     const [a, b] = pair, names = `${venue(a).short} − ${venue(b).short}`;
-    lines.push([`${names} perp`, gap(d.xPerp, d.xPerpGap, d[a + 'Mid'])]);
-    lines.push([`${names} ref`, gap(d.xRef, d.xRefGap, d[a + 'Ref'])]);
+    lines.push([t('tipXPerp', names), gap(d.xPerp, d.xPerpGap, d[a + 'Mid'])]);
+    lines.push([t('tipXRef', names), gap(d.xRef, d.xRefGap, d[a + 'Ref'])]);
   }
   for (const v of listed) {
     const leg = r[v.id], year = d[v.id + 'Fund'];
     if (year == null) continue;
-    const when = leg.fundNext ? ` · next payment ${untilText(leg.fundNext - Date.now())}` : fundHours(leg) === 1 ? ' · paid every hour' : '';
-    lines.push([`${v.short} funding`, `${fmtRate(leg.fund, fundHours(leg))} · ${fmtYear(year)} a year${when}`]);
+    const when = leg.fundNext ? t('nextPayment', untilText(leg.fundNext - Date.now())) : fundHours(leg) === 1 ? t('hourly') : '';
+    lines.push([t('tipFund', v.short), t('tipFundLine', fmtRate(leg.fund, fundHours(leg)), fmtYear(year), when)]);
   }
   const h = document.createElement('h3'); h.textContent = d.s;
   const dl = document.createElement('dl');
@@ -730,25 +960,25 @@ addEventListener('scroll', hideTip, { passive: true }); // rows move under a sti
 
 // ---- status: session, feeds, notice -----------------------------------------------------------
 
-const etClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const etHourMinute = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 function untilText(ms) {
   const m = Math.max(0, Math.round(ms / 60000));
-  if (m < 1) return 'in under a minute';
-  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
-  return 'in ' + (d ? `${d}d ${h}h` : h ? `${h}h ${min}m` : `${min}m`);
+  return t('until', Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60, m);
 }
 
-function setNotice(kind, icon, paragraphs) {
+let lastNotice = null; // { kind, icon, make }: what the notice shows, to draw it again in the other language
+/** Show a notice. `make` gives its paragraphs (the first one is the headline) in the reader's language. */
+function setNotice(kind, icon, make) {
+  lastNotice = { kind, icon, make };
+  const paragraphs = make();
   const sig = kind + '|' + paragraphs.join('|');
   const box = $('notice');
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   box.className = 'notice ' + kind;
   $('notice-icon').textContent = icon;
-  $('notice-body').replaceChildren(...paragraphs.map((t, i) => {
+  $('notice-body').replaceChildren(...paragraphs.map((text, i) => {
     const p = document.createElement('p');
-    if (i === 0) { const b = document.createElement('b'); b.textContent = t; p.append(b); } else p.textContent = t;
+    if (i === 0) { const b = document.createElement('b'); b.textContent = text; p.append(b); } else p.textContent = text;
     return p;
   }));
 }
@@ -771,23 +1001,25 @@ function buildFeedLines() {
 function showStatus(m) {
   lastStatus = m;
   const s = m.session;
-  const next = s.next ? `${s.next.label} ${etClock.format(s.next.at)} ET, ${untilText(s.next.at - m.t)}` : '';
-  setText($('s-label'), s.label + (s.early ? ' (closes 13:00)' : ''));
-  setText($('s-detail'), `${s.et} ET\nNext: ${next}`);
+  const sessionName = (code) => t('session')[code] || code;
+  // Worked out when it is drawn, so that a notice drawn again in the other language comes out in it.
+  const nextText = () => (s.next ? t('next', sessionName(s.next.code), fmt().dayTime(s.next.at), untilText(s.next.at - m.t)) : '');
+  setText($('s-label'), sessionName(s.code) + (s.early ? t('early') : ''));
+  setText($('s-detail'), t('sDetail', fmt().dayTimeSec(m.t), nextText()));
   $('s-dot').className = 'dot ' + (s.code === 'regular' ? 'good' : s.code === 'closed' ? 'warn' : '');
   document.body.classList.toggle('derived', !s.stockTrading);
-  for (const w of document.querySelectorAll('.ref-word')) setText(w, s.stockTrading ? 'Stock' : 'Venue');
+  for (const w of document.querySelectorAll('.ref-word')) setText(w, t(s.stockTrading ? 'refStock' : 'refVenue'));
 
   // Venues: live, down, or (just switched on) still connecting.
   const down = [];
   for (const v of shown) {
     const st = m.venues?.[v.id], line = $('feeds').querySelector(`.feed[data-v="${v.id}"]`);
     const loading = !st || (!st.up && !st.error && m.t - st.since < FEED_STALE_MS); // just switched on: still connecting
-    const [dot, text] = st?.up ? ['good', 'live'] : loading ? ['', '…'] : st.error ? ['crit', 'error'] : ['crit', 'down'];
+    const [dot, text] = st?.up ? ['good', t('live')] : loading ? ['', '…'] : st.error ? ['crit', t('error')] : ['crit', t('down')];
     if (!st?.up) down.push(v.id);
     line.firstChild.className = 'dot ' + dot;
     setText(line.lastChild, text);
-    line.lastChild.title = st?.error || (st?.n != null && st.up ? `Lists ${st.n} of this page\u2019s tickers` : ''); // on the state, so the line still reads as the venue's name
+    line.lastChild.title = st?.error || (st?.n != null && st.up ? t('lists', st.n) : ''); // on the state, so the line still reads as the venue's name
   }
   // A venue whose feed is down: dim its columns, and the comparison if it is part of it.
   const dim = down.map((id) => `.v-${id}`).concat(pair.some((id) => down.includes(id)) ? ['.x'] : []).join(', ');
@@ -798,33 +1030,28 @@ function showStatus(m) {
 
   // Direct exchange quotes: off until the server has an API key for them.
   const dx = m.direct || { enabled: false };
-  const [dxDot, dxText] = !dx.enabled ? ['', BROWSER_MODE ? '' : 'no key'] // hosted: the "add key" button says it
-    : dx.error ? ['crit', 'error']
+  const [dxDot, dxText] = !dx.enabled ? ['', BROWSER_MODE ? '' : t('noKey')] // hosted: the "add key" button says it
+    : dx.error ? ['crit', t('error')]
     : !dx.ok ? ['', '…']
-    : dx.open ? ['good', 'live'] : ['', 'closed'];
+    : dx.open ? ['good', t('live')] : ['', t('closed')];
   $('f-dx-dot').className = 'dot ' + dxDot;
   setText($('f-dx'), dxText);
-  $('f-dx').title = dx.enabled ? dx.error || ''
-    : BROWSER_MODE ? 'Add your own Alpaca API key to show stock exchange quotes'
-    : 'Add an Alpaca API key to .env to switch this on (see .env.example)';
+  $('f-dx').title = dx.enabled ? dx.error || '' : t(BROWSER_MODE ? 'dxHintHosted' : 'dxHintLocal');
   document.body.classList.toggle('has-direct', dx.enabled);
 
-  const refs = shown.map((v) => `${v.name} ${v.ref}`).join(', ');
+  const refs = () => shown.map((v) => t('refOf', v.name, refLong(v))).join(t('comma'));
   if (m.error && !data.size) {
-    setNotice('crit', '!', ['Could not load the list of markets', m.error + '. Retrying every few seconds.']);
+    setNotice('crit', '!', () => [t('nLoadFail'), t('nLoadFail2', m.error)]);
   } else if (!s.stockTrading) {
-    setNotice('warn', '!', [
-      `US stocks are not trading (${s.reason}).`,
-      `The reference columns are venue reference prices: ${listAnd.format(shown.map((v) => `${v.name}\u2019s ${v.ref}`))}. With no stock market to follow, each venue derives its reference itself, so these are not live stock quotes.`,
-      `Stock trading resumes: ${next}.`,
+    setNotice('warn', '!', () => [
+      t('nClosed', t('reason', s.reason)),
+      t('nClosed2', fmt().list(shown.map((v) => t('refOfs', v.name, refLong(v))))),
+      t('nClosed3', nextText()),
     ]);
   } else if (s.code === 'regular') {
-    setNotice('', 'i', ['Regular session.', `Stocks are trading. The stock reference is each venue\u2019s own price for the stock (${refs}), not a direct exchange quote.`]);
+    setNotice('', 'i', () => [t('nRegular'), t('nRegular2', refs())]);
   } else {
-    setNotice('', 'i', [
-      `${s.label}: stocks trade thinly outside regular hours.`,
-      `The stock reference is each venue\u2019s own price (${refs}). It follows extended-hours quotes where the venue covers the ticker; otherwise it is venue-derived until the regular session.`,
-    ]);
+    setNotice('', 'i', () => [t('nExtended', sessionName(s.code)), t('nExtended2', refs())]);
   }
 }
 
@@ -846,6 +1073,7 @@ function onMessage(m, isSnapshot) {
   showStatus(m);
 }
 
+applyStatic();
 initVenues(BASE_VENUES);
 
 // The header and controls keep the window's width while a wide table scrolls sideways under them.
@@ -871,11 +1099,11 @@ function connect(i) {
   es.onerror = () => {
     document.body.classList.add('server-down');
     if (everConnected) { // the browser retries this address by itself
-      setNotice('crit', '!', ['Lost the connection to the local server.', 'Prices below are frozen. Reconnecting automatically; check that node server.mjs is still running.']);
+      setNotice('crit', '!', () => [t('nLost'), t('nLost2')]);
       return;
     }
     es.close(); // never worked at this address: try the next one
-    setNotice('crit', '!', ['Cannot reach the local server.', `Start it with \u201cnode server.mjs\u201d in the project folder (it serves ${DEFAULT_SERVER}). This page connects by itself once it is running.`]);
+    setNotice('crit', '!', () => [t('nNoServer'), t('nNoServer2', DEFAULT_SERVER)]);
     setTimeout(() => connect(i + 1), 1500);
   };
 }
@@ -888,7 +1116,7 @@ function savedKey() {
 }
 
 async function runInBrowser() {
-  setNotice('', 'i', ['Connecting to the exchanges…']);
+  setNotice('', 'i', () => [t('nConnecting')]);
   let engine, siteQuotes = false;
   try {
     // Next to this page, whether its address ends in "/perps/", "/perps" or a file name.
@@ -905,7 +1133,7 @@ async function runInBrowser() {
       onSnapshot: () => { if (!document.hidden) onMessage(engine.snapshot(), true); },
     });
   } catch (e) {
-    setNotice('crit', '!', ['This page could not load its data module.', String(e?.message || e)]);
+    setNotice('crit', '!', () => [t('nModule'), String(e?.message || e)]);
     return;
   }
   onVenues = (ids) => engine.setVenues?.(ids); // only the venues on screen stay connected
@@ -928,13 +1156,13 @@ async function siteHasQuotes(url) {
 
 function setupKeyDialog(engine) {
   const dialog = $('key-dialog'), button = $('key-btn');
-  const refresh = () => { button.textContent = savedKey() ? 'key' : 'add key'; $('key-remove').hidden = !savedKey(); };
+  const refresh = refreshKeyButton = () => { button.textContent = t(savedKey() ? 'key' : 'addKey'); $('key-remove').hidden = !savedKey(); };
   button.hidden = false;
   refresh();
   button.addEventListener('click', () => {
     $('key-id').value = savedKey()?.key || '';
     $('key-secret').value = '';
-    $('key-secret').placeholder = savedKey() ? 'saved — leave empty to keep it' : '';
+    $('key-secret').placeholder = savedKey() ? t('keySaved') : '';
     dialog.showModal();
   });
   $('key-cancel').addEventListener('click', () => dialog.close());
@@ -954,10 +1182,6 @@ function setupKeyDialog(engine) {
 }
 
 // ---- sharing ---------------------------------------------------------------------------------
-
-// Every copy of this page (this computer, jianleihan.com/perps) shares the one public address.
-const SHARE_URL = 'https://stockperp.ai/';
-const SHARE_TEXT = 'Stock vs perp spreads: live price differences between US stocks and their perpetuals on Binance, Hyperliquid and other venues';
 
 function setupShare() {
   // WeChat has no share link for web pages. Its way in is a code to scan; from inside WeChat the
@@ -980,15 +1204,15 @@ function setupShare() {
   $('share-copy').addEventListener('click', async () => {
     let ok = true;
     try { await navigator.clipboard.writeText(SHARE_URL); } catch { ok = copyByHand(SHARE_URL); }
-    label.textContent = ok ? 'Copied' : 'Copy failed';
+    label.textContent = t(ok ? 'copied' : 'copyFailed');
     clearTimeout(back);
-    back = setTimeout(() => { label.textContent = 'Copy link'; }, 1600);
+    back = setTimeout(() => { label.textContent = t('copyLink'); }, 1600);
   });
 
   // The device's own share sheet where there is one: on a phone it lists WeChat, X and the rest.
   // It is also offered next to the WeChat code, which a phone cannot scan from its own screen.
   if (navigator.share) {
-    const hand = () => navigator.share({ title: document.title, text: SHARE_TEXT, url: SHARE_URL }).catch(() => {}); // closed without sharing
+    const hand = () => navigator.share({ title: document.title, text: t('shareText'), url: SHARE_URL }).catch(() => {}); // closed without sharing
     $('share-more').hidden = false;
     $('share-more').addEventListener('click', hand);
     $('wx-native').hidden = false;

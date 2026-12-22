@@ -231,12 +231,12 @@
     </svg>
     <div>
       <h1>Stock vs perp spreads</h1>
-      <p class="sub">US stocks against <span id="sub-venues">Binance and Hyperliquid</span> perpetuals. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
+      <p class="sub">US stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
       <div class="meta">
         <p class="sub by">Dev: Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
         <div class="share" role="group" aria-label="Share this page">
           <span>Share</span>
-          <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%20stocks%20and%20their%20Binance%20and%20Hyperliquid%20perpetuals&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
+          <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%20stocks%20and%20their%20perpetuals%20on%20Binance%2C%20Hyperliquid%20and%20other%20venues&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
           <button type="button" class="sharebtn" id="share-wechat"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.5c-5 0-9 3.3-9 7.4 0 2.3 1.3 4.4 3.3 5.7L5.5 20l3.7-1.9c.9.2 1.8.3 2.8.3 5 0 9-3.3 9-7.5S17 3.5 12 3.5ZM8.7 9.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm6.6 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg>WeChat</button>
           <button type="button" class="sharebtn" id="share-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Copy link</span></button>
           <button type="button" class="sharebtn" id="share-more" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>More</button>
@@ -389,7 +389,6 @@ function showVenues(ids, wantPair, save = true) {
   view.clear();
   renderAll();
   order();
-  setText($('sub-venues'), listAnd.format(shown.map((v) => v.name)));
   $('both-label').hidden = shown.length < 2; // with one venue on screen, every row is on it
   setText($('both-text'), shown.length === 2 ? 'On both venues only' : `On all ${shown.length} venues only`);
   if (lastStatus) showStatus(lastStatus);
@@ -941,7 +940,7 @@ function setupKeyDialog(engine) {
 
 // Every copy of this page (this computer, jianleihan.com/perps) shares the one public address.
 const SHARE_URL = 'https://stockperp.ai/';
-const SHARE_TEXT = 'Stock vs perp spreads: live price differences between US stocks and their Binance and Hyperliquid perpetuals';
+const SHARE_TEXT = 'Stock vs perp spreads: live price differences between US stocks and their perpetuals on Binance, Hyperliquid and other venues';
 
 function setupShare() {
   // WeChat has no share link for web pages. Its way in is a code to scan; from inside WeChat the

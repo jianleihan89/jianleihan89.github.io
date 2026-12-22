@@ -171,6 +171,24 @@ export function iexOpen(ms = Date.now()) {
   return dayInfo(p.y, p.m, p.d).open && min >= 480 && min < 1020;
 }
 
+/**
+ * The regular session that closed last before an instant: { day: '2026-12-21', at } with the
+ * moment it closed (16:00 New York time, 13:00 on an early-close day).
+ */
+export function lastClose(ms = Date.now()) {
+  const p = etParts(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  for (let back = 0; back <= 10; back++) {
+    const t = utcDay(p.y, p.m, p.d - back);
+    const y = t.getUTCFullYear(), m = t.getUTCMonth() + 1, d = t.getUTCDate();
+    const info = dayInfo(y, m, d);
+    if (!info.open) continue;
+    const at = etToEpoch(y, m, d, info.early ? 13 : 16, 0);
+    if (at <= ms) return { day: `${y}-${pad(m)}-${pad(d)}`, at };
+  }
+  return null;
+}
+
 /** Holidays and early closes for a year, for inspection/testing. */
 export function yearCalendar(y) {
   const cal = calendar(y);

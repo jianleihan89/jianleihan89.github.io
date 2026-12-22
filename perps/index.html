@@ -141,7 +141,7 @@
   .tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: clip;
                width: max-content; min-width: calc(var(--vw, 100vw) - 2 * var(--pad)); box-shadow: var(--shadow); }
   table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { padding: 6px 8px; text-align: right; white-space: nowrap; }
+  th, td { padding: 6px; text-align: right; white-space: nowrap; }
   thead th { font-weight: 500; font-size: 12px; color: var(--ink2); background: var(--band); }
   thead th { position: sticky; z-index: 2; }
   thead tr.groups th { top: 0; height: 36px; text-align: center; color: var(--ink); font-weight: 650; font-size: 13px; padding-top: 10px; }
@@ -163,14 +163,13 @@
   tbody th { z-index: 1; }  /* above the bars of the cells that slide under it */
   tbody tr:hover th { box-shadow: inset 2px 0 0 var(--ink); }
   .gs { border-left: 1px solid var(--grid); }  /* group separator */
-  .dx.gs, body:not(.has-direct) .first.gs { border-left: 0; }
+  body:not(.has-direct) .first.gs { border-left: 0; }
   td.na { color: var(--ink2); }
-  td.diff { padding-right: 8px; }
   /* Two-line value: the main number, and the same thing in another unit underneath. */
   .nums { display: inline-block; vertical-align: middle; text-align: right; min-width: 50px; line-height: 1.25; }
   .nums .n, .nums .sub { display: block; }
   .nums .sub { font-size: 11.5px; color: var(--ink2); }
-  .bar { display: inline-block; position: relative; width: 46px; height: 10px; margin-left: 6px; vertical-align: middle; }
+  .bar { display: inline-block; position: relative; width: 40px; height: 10px; margin-left: 6px; vertical-align: middle; }
   .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
   .bar i { position: absolute; top: 0; bottom: 0; width: 0; }
   .bar i.above { left: 50%; background: var(--above); border-radius: 0 4px 4px 0; }
@@ -183,7 +182,7 @@
   .derived .tag { display: inline-block; }
   .derived td.ref { font-style: italic; color: var(--ink2); }
   /* Direct exchange quotes are optional (they need an API key): no column until the server has them. */
-  body:not(.has-direct) .dx { display: none; }
+  body:not(.has-direct) .dx, body:not(.has-direct) .day { display: none; } /* the day return needs the stock's last close, which comes with them */
   td.dx.stale { font-style: italic; color: var(--ink2); }
   /* The connection is down: dim the table. One venue down: its columns, through the "dim" style element. */
   .server-down tbody { opacity: 0.35; }
@@ -404,16 +403,21 @@ const TEXT = {
     legendFund: 'funding above zero: longs pay shorts',
     waiting: 'Waiting for data…',
     // the table
-    ticker: 'Ticker', exchange: 'Stock exchange', stockPrice: 'Stock price',
+    ticker: 'Ticker', exchange: 'IEX exchange', stockPrice: 'Stock price',
     refStock: 'Stock', refVenue: 'Venue', refRest: (ref) => ` ref (${ref})`,
     refName: { index: 'index', oracle: 'oracle' }, refLong: { index: 'index', oracle: 'oracle' },
     tag: 'venue-derived', perpMid: 'Perp mid', perpRef: 'Perp − ref', fundYear: 'Funding / year', sortPct: 'Sorts by the percent',
     perp: 'Perp', ref: 'Ref', vol: '24h volume',
+    dayReturn: 'Day return', dayHow: 'Avg ref vs close',
+    dayTitle: 'The average of the reference prices on screen against the stock\u2019s last closing price. Sorts by the percent',
+    closeAt: (px) => `close ${px}`,
     et: (clock) => `${clock} ET`,
     lastTrade: (when) => `last trade ${when}`, closedAt: (when) => `closed · ${when}`, otherStock: 'other stock?',
     rate: (pct, hours) => `${pct}% / ${hours}h`,
     // the hover detail
     tipIex: 'IEX exchange',
+    tipDay: 'Day return',
+    tipDayLine: (avg, close, day, gap, pct) => `avg ref ${avg} · last close ${close} (${day}) · ${gap} · ${pct}`,
     tipIexLine: (bid, ask, last, when) => `bid ${bid} · ask ${ask} · last ${last}${when && ' at ' + when}`,
     tipQuotes: (bid, ask, ref, px) => `bid ${bid} · ask ${ask} · ${ref} ${px}`,
     tipIn: (name, currency) => `${name}, ${currency}`,
@@ -479,15 +483,20 @@ const TEXT = {
     legendDiff: '价差以美元计，下方为百分比 · 满格 = 0.20%',
     legendFund: '资金费率为正：多头付给空头',
     waiting: '等待数据…',
-    ticker: '代码', exchange: '证券交易所', stockPrice: '股票价格',
+    ticker: '代码', exchange: 'IEX 交易所', stockPrice: '股票价格',
     refStock: '股票', refVenue: '平台', refRest: (ref) => `参考价（${ref}）`,
     refName: { index: '指数', oracle: '预言机' }, refLong: { index: '指数价', oracle: '预言机价' },
     tag: '平台推算', perpMid: '合约中间价', perpRef: '合约 − 参考价', fundYear: '资金费率 / 年', sortPct: '按百分比排序',
     perp: '合约', ref: '参考价', vol: '24小时成交额',
+    dayReturn: '当日涨跌幅', dayHow: '参考价均值较收盘',
+    dayTitle: '屏幕上各平台参考价的平均值，对比该股票上一次的收盘价。按百分比排序',
+    closeAt: (px) => `收盘 ${px}`,
     et: (clock) => `美东 ${clock}`,
     lastTrade: (when) => `最新成交 · ${when}`, closedAt: (when) => `已收盘 · ${when}`, otherStock: '或为其他股票',
     rate: (pct, hours) => `${pct}% / ${hours}小时`,
     tipIex: 'IEX 交易所',
+    tipDay: '当日涨跌幅',
+    tipDayLine: (avg, close, day, gap, pct) => `参考价均值 ${avg} · 上次收盘 ${close}（${day}）· ${gap} · ${pct}`,
     tipIexLine: (bid, ask, last, when) => `买 ${bid} · 卖 ${ask} · 最新 ${last}${when && '（' + when + '）'}`,
     tipQuotes: (bid, ask, ref, px) => `买 ${bid} · 卖 ${ask} · ${ref} ${px}`,
     tipIn: (name, currency) => `${name}（${currency}）`,
@@ -552,7 +561,9 @@ const FORMATS = Object.fromEntries(Object.keys(TEXT).map((l) => {
   const locale = l === 'zh' ? 'zh-CN' : 'en-US';
   const make = (parts) => new Intl.DateTimeFormat(locale, { timeZone: 'America/New_York', hourCycle: 'h23', ...parts });
   const day = make({ weekday: 'short' }), time = make({ hour: '2-digit', minute: '2-digit' }), timeSec = make({ hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const date = make({ weekday: 'short', month: 'short', day: 'numeric' });
   return [l, {
+    date: (ymd) => date.format(Date.parse(ymd + 'T12:00:00Z')),     // a day given as 2026-12-21: Mon, Dec 21
     time: (ms) => time.format(ms),                                  // 16:59
     dayTime: (ms) => `${day.format(ms)} ${time.format(ms)}`,        // Tue 04:00, 周二 04:00
     dayTimeSec: (ms) => `${day.format(ms)} ${timeSec.format(ms)}`,
@@ -673,8 +684,10 @@ for (const [id, i] of [['pair-a', 0], ['pair-b', 1]]) {
 }
 
 function buildHead() {
-  const groups = ['<th></th>', `<th class="gs dx">${t('exchange')} <span>· IEX</span></th>`];
-  const cols = [`<th class="sortable" data-key="s" style="text-align:left">${t('ticker')}</th>`, `<th class="sortable gs dx" data-key="dxPx">${t('stockPrice')}</th>`];
+  const groups = ['<th></th>', `<th class="day">${t('dayReturn')}</th>`, `<th class="gs dx">${t('exchange')}</th>`];
+  const cols = [`<th class="sortable" data-key="s" style="text-align:left">${t('ticker')}</th>`,
+    `<th class="sortable day" data-key="day" title="${t('dayTitle')}">${t('dayHow')}</th>`,
+    `<th class="sortable gs dx" data-key="dxPx">${t('stockPrice')}</th>`];
   shown.forEach((v, i) => {
     const c = `v-${v.id}`, lead = `gs ${c}${i ? '' : ' first'}`;
     groups.push(`<th colspan="4" class="${lead}">${v.name} <span>· ${v.quote === 'USDT' ? 'USDT → USDC' : v.quote}</span></th>`);
@@ -713,12 +726,14 @@ const fundHours = (leg) => leg?.fundH || 1; // venues that pay every hour do not
 function derive(r) {
   const k = fx || 1;
   const d = { s: r.s, vol: 0, all: true, any: false };
+  let refSum = 0, refCount = 0, converted = false; // for the average of the reference prices on screen
   for (const v of shown) {
     const leg = r[v.id] || null, conv = v.quote === 'USDT' ? k : 1;
     const ref = leg?.ref == null ? null : leg.ref / conv;
     const m = leg ? mid(leg.bid, leg.ask) : null;
     const perp = m == null ? null : m / conv;
     d[v.id + 'Ref'] = ref;
+    if (ref != null) { refSum += ref; refCount++; converted ||= v.quote === 'USDT'; }
     d[v.id + 'Mid'] = perp;
     // Each difference is held twice: in dollars (...Gap, the number shown) and as a ratio in
     // basis points (the percent line, the bar and the sort order).
@@ -740,9 +755,15 @@ function derive(r) {
   // different stock there, so it is flagged instead of being passed off as this stock's price.
   const dx = directPrice(r.dx);
   const venueRef = r.hl?.ref ?? (r.bn?.ref == null ? null : r.bn.ref / k) ?? shown.map((v) => d[v.id + 'Ref']).find((x) => x != null);
-  if (dx.dxPx != null && venueRef != null && Math.abs(dx.dxPx / venueRef - 1) > 0.2) {
-    dx.dxNote = t('otherStock'); dx.dxLive = false;
-  }
+  const other = dx.dxPx != null && venueRef != null && Math.abs(dx.dxPx / venueRef - 1) > 0.2;
+  if (other) { dx.dxNote = t('otherStock'); dx.dxLive = false; }
+  // The day's return: the average of the reference prices on screen against the stock's last
+  // closing price (the exchange's, so not for a ticker that stands for another stock there).
+  d.avgRef = refCount && (fx || !converted) ? refSum / refCount : null;
+  d.pc = other ? null : r.dx?.pc ?? null;
+  d.pcd = r.dx?.pcd ?? null;
+  d.day = bp(d.avgRef, d.pc);
+  d.dayGap = minus(d.avgRef, d.pc);
   return Object.assign(d, dx);
 }
 
@@ -770,6 +791,7 @@ function signed(v, digits) {
 const fmtGap = (v, px) => (v == null ? '—' : signed(v, px >= 1000 ? 2 : px >= 10 ? 3 : 4));
 const fmtPct = (bps) => (bps == null ? '—' : signed(bps / 100, 3) + '%');            // 1 bp = 0.01%
 const fmtYear = (pct) => (pct == null ? '—' : signed(pct, 1) + '%');
+const fmtDay = (bps) => (bps == null ? '—' : signed(bps / 100, 2) + '%');
 const fmtRate = (rate, hours) => (rate == null ? '—' : t('rate', signed(rate * 100, 4), hours)); // the venue's own figure
 function fmtVol(v) {
   if (!v) return '—';
@@ -822,6 +844,7 @@ function makeRow(sym) {
     const td = document.createElement('td'); td.className = cls;
     cells[key] = twoLine(td); tr.append(td);
   };
+  fund('day', 'day');
   fund('dx', 'gs dx');
   shown.forEach((v, i) => {
     const c = `v-${v.id}`;
@@ -840,6 +863,8 @@ function renderRow(sym) {
   const v = view.get(sym) || makeRow(sym);
   const d = (v.d = derive(r));
   const c = v.cells;
+  setText(c.day.n, fmtDay(d.day)); setText(c.day.sub, d.pc == null ? NBSP : t('closeAt', fmtPx(d.pc)));
+  c.day.td.classList.toggle('na', d.day == null);
   setText(c.dx.n, fmtPx(d.dxPx)); setText(c.dx.sub, d.dxNote || NBSP);
   c.dx.td.classList.toggle('na', d.dxPx == null);
   c.dx.td.classList.toggle('stale', d.dxPx != null && !d.dxLive);
@@ -911,6 +936,7 @@ function fillTip() {
   if (r.dx && (r.dx.last != null || r.dx.bid != null || r.dx.ask != null)) {
     lines.push([t('tipIex'), t('tipIexLine', fmtPx(r.dx.bid), fmtPx(r.dx.ask), fmtPx(r.dx.last), r.dx.tt ? etTime(r.dx.tt) : '')]);
   }
+  if (d.day != null) lines.push([t('tipDay'), t('tipDayLine', fmtPx(d.avgRef), fmtPx(d.pc), d.pcd ? fmt().date(d.pcd) : '', fmtGap(d.dayGap, d.avgRef), fmtDay(d.day))]);
   const listed = shown.filter((v) => r[v.id]);
   for (const v of listed) {
     const leg = r[v.id], quotes = t('tipQuotes', fmtPx(leg.bid), fmtPx(leg.ask), refName(v), fmtPx(leg.ref));

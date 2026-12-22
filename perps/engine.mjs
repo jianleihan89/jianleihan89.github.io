@@ -28,7 +28,7 @@
 // Apart from the optional IEX column the "stock" price is each venue's own reference price.
 // session.mjs tells the page when the stock market is actually trading.
 
-import { marketSession, iexOpen } from './session.mjs';
+import { marketSession, iexOpen, lastClose } from './session.mjs';
 
 const HL_DEX = 'xyz';
 const HL_INFO = 'https://api.hyperliquid.xyz/info';
@@ -48,6 +48,10 @@ const ASTER_WS = 'wss://fstream.asterdex.com/ws';
 const ALPACA_DATA = 'https://data.alpaca.markets';
 const DIRECT_POLL_MS = 2000;        // 3 requests a round: about 90 a minute of the free plan's 200
 const DIRECT_IDLE_POLL_MS = 60000;  // while IEX is closed its quotes do not change
+const CLOSE_WATCH_MS = 30000;       // how often to check which session closed last
+const CLOSE_POLL_MS = 10 * 60e3;    // how often to read the closing prices again
+const CLOSE_SETTLE_MS = 20 * 60e3;  // a session's closing price is in Alpaca's free history 15 minutes after the close
+const CLOSE_LOOKBACK_MS = 10 * 864e5; // days of history asked for: holds the last sessions around any holiday
 
 // Which tickers are US stocks comes from Binance (it tags US equities separately from HK/KR/TW).
 // Hyperliquid's "stocks" category mixes US and non-US names, so Hyperliquid-only tickers are
@@ -83,7 +87,7 @@ const num = (v) => (v == null ? null : Number(v));
 const px = (v) => { const n = v == null || v === '' ? NaN : Number(v); return n > 0 ? n : null; }; // a price, or null for none
 const alpacaSymbol = (ticker) => ({ BRKB: 'BRK.B' })[ticker] || ticker;
 const isoMs = (t) => (t ? Date.parse(t.replace(/(\.\d{3})\d+/, '$1')) : null); // times arrive with nanoseconds
-const emptyDirect = () => ({ bid: null, ask: null, qt: null, last: null, tt: null });
+const emptyDirect = () => ({ bid: null, ask: null, qt: null, last: null, tt: null, pc: null, pcd: null });
 
 async function getJson(url, body) {
   const host = new URL(url).host;
@@ -118,8 +122,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
    * under the venue's id.
    * fund = funding rate per interval as a fraction (Hyperliquid: per hour; Binance: per fundH hours),
    * fundNext = time of Binance's next funding payment.
-   * dx = {bid,ask,qt,last,tt}: the IEX quote and last trade with their times (all null unless
-   * direct quotes are switched on).
+   * dx = {bid,ask,qt,last,tt,pc,pcd}: the IEX quote and last trade with their times, and the
+   * stock's last closing price with its day (all null unless direct quotes are switched on).
    */
   const rows = new Map();
   const byHlCoin = new Map();
@@ -637,14 +641,14 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
 
   // ---- direct stock quotes (optional) ---------------------------------------------------------
 
-  async function alpacaSnapshots(tickers) {
+  /** One request for stock data: to the site's own function ({ url }) or to Alpaca with the key. */
+  async function askStocks(siteQuery, alpacaPath) {
     const from = key;
     if (!from) throw new Error('direct quotes are off');
-    const symbols = encodeURIComponent(tickers.map(alpacaSymbol).join(','));
     const who = from.url ? 'The site\u2019s quote service' : 'Alpaca';
     let res;
     try {
-      res = await fetch(from.url ? `${from.url}?symbols=${symbols}` : `${alpacaUrl}/v2/stocks/snapshots?feed=iex&symbols=${symbols}`, {
+      res = await fetch(from.url ? `${from.url}?${siteQuery}` : `${alpacaUrl}/v2/stocks/${alpacaPath}`, {
         headers: from.url ? {} : { 'APCA-API-KEY-ID': from.key, 'APCA-API-SECRET-KEY': from.secret },
         cache: 'no-store',
         signal: AbortSignal.timeout(10000),
@@ -655,6 +659,9 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     if (!res.ok) throw Object.assign(new Error(`${who} answered HTTP ${res.status}`), { status: res.status });
     try { return await res.json(); } catch { throw new Error(`${who} gave an answer that is not data`); }
   }
+
+  const symbolList = (tickers) => encodeURIComponent(tickers.map(alpacaSymbol).join(','));
+  const alpacaSnapshots = (tickers) => askStocks(`symbols=${symbolList(tickers)}`, `snapshots?feed=iex&symbols=${symbolList(tickers)}`);
 
   /** Fetch one batch. A 400 means some symbol in it is unknown: halve the batch until it is found. */
   async function loadDirect(tickers, run) {
@@ -712,14 +719,76 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     setTimeout(() => pollDirect(run), delay);
   }
 
+  // ---- the last close (comes with the direct quotes) ------------------------------------------
+
+  // Each stock's official closing price for the regular session that finished last, from Alpaca's
+  // daily history (all US exchanges, adjusted for splits; the free plan gives it once it is 15
+  // minutes old). So a session counts as finished CLOSE_SETTLE_MS after its close; until then the
+  // close before it stands.
+  const closes = new Map(); // ticker -> [{ d: '2026-12-21', c: 141.44 }, ...], oldest first
+  let closeDay = null;      // the day whose close is wanted now
+  let closesDue = 0;        // when to read the history again
+  let closesError = null;
+
+  async function loadCloses(run) {
+    const tickers = [...rows.keys()].filter((t) => !noSymbol.has(t));
+    const start = new Date(Date.now() - CLOSE_LOOKBACK_MS).toISOString().slice(0, 10);
+    const got = {};
+    for (let i = 0; i < tickers.length; i += 300) {
+      const symbols = symbolList(tickers.slice(i, i + 300));
+      for (let page = '', n = 0; n < 5; n++) { // one page holds them all; more only if Alpaca cuts the answer
+        const body = await askStocks(`bars=day&symbols=${symbols}`,
+          `bars?timeframe=1Day&feed=sip&adjustment=split&limit=10000&start=${start}&symbols=${symbols}${page && `&page_token=${encodeURIComponent(page)}`}`);
+        for (const [symbol, bars] of Object.entries(body.bars || {})) {
+          (got[symbol] ||= []).push(...bars.filter((b) => b?.t && b.c > 0).map((b) => ({ d: b.t.slice(0, 10), c: b.c })));
+        }
+        page = body.next_page_token || '';
+        if (!page) break;
+      }
+    }
+    if (run !== directRun) return;
+    closes.clear();
+    for (const t of tickers) { const bars = got[alpacaSymbol(t)]; if (bars?.length) closes.set(t, bars); }
+  }
+
+  /** Every half minute: which session closed last, a fresh look at the history when due, and each row's close. */
+  async function watchCloses(run) {
+    if (run !== directRun) return;
+    const now = Date.now();
+    const day = lastClose(now - CLOSE_SETTLE_MS)?.day ?? null;
+    if (day !== closeDay) { closeDay = day; closesDue = 0; } // a session has just finished: its price is new
+    if (now >= closesDue && rows.size) {
+      try {
+        await loadCloses(run);
+        if (run !== directRun) return;
+        const have = [...closes.values()].some((bars) => bars.at(-1).d >= closeDay);
+        closesDue = now + (have ? CLOSE_POLL_MS : 60e3); // until that day's price is there, look every minute
+        if (closesError || !have) log(have ? 'last close: answering again' : `last close: no price for ${closeDay} yet`);
+        closesError = null;
+      } catch (e) {
+        if (run !== directRun) return;
+        closesDue = now + 60e3;
+        if (e.message !== closesError) log('last close:', e.message);
+        closesError = e.message;
+      }
+    }
+    for (const row of rows.values()) {
+      const bar = closes.get(row.s)?.findLast((b) => b.d <= closeDay);
+      set(row, 'dx', 'pc', bar?.c ?? null);
+      set(row, 'dx', 'pcd', bar?.d ?? null);
+    }
+    setTimeout(() => watchCloses(run), rows.size ? CLOSE_WATCH_MS : DIRECT_POLL_MS);
+  }
+
   /** Switch direct quotes on with { key, secret } or { url }, or off with null. */
   function setAlpacaKey(next) {
     key = usable(next);
     directRun++;
     direct.enabled = !!key; direct.ok = false; direct.error = null;
     noSymbol.clear();
+    closes.clear(); closeDay = null; closesDue = 0; closesError = null;
     for (const row of rows.values()) row.dx = emptyDirect();
-    if (key) pollDirect(directRun);
+    if (key) { pollDirect(directRun); watchCloses(directRun); }
     onSnapshot();
   }
 
@@ -786,7 +855,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     setVenues(wanted);
     pollBinanceVolume();
     pollBinanceFundingInfo();
-    if (direct.enabled) pollDirect(directRun);
+    if (direct.enabled) { pollDirect(directRun); watchCloses(directRun); }
   })();
 
   return { snapshot, tick, setAlpacaKey, setVenues };

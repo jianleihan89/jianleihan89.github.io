@@ -5,41 +5,69 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Stock vs perp spreads</title>
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141414'/%3E%3Cg fill='none' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 20.5 12 18l5 2.5L26 9.5' stroke='%23eb6263'/%3E%3Cpath d='M6 20.5 12 21.5l5 3 9-5' stroke='%23338ced'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   :root {
     color-scheme: light dark;
     --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+    --band: #f4f4f4;                                 /* header band of the table */
     --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11, 11, 11, 0.10);
     --below: #257de0; --above: #ec4647;              /* diverging pair: perp below / above */
     --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d; /* status, always with a label */
     --warn-wash: rgba(251, 179, 21, 0.14); --crit-wash: rgba(220, 60, 61, 0.10);
+    --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 6px 20px rgba(11, 11, 11, 0.05);
+    --glow-below: rgba(37, 125, 224, 0.08); --glow-above: rgba(236, 70, 71, 0.06); /* page backdrop only */
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+      --band: #212121;
       --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10);
       --below: #338ced; --above: #eb6263;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --glow-below: rgba(51, 140, 237, 0.13); --glow-above: rgba(235, 98, 99, 0.09);
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 20px 24px 40px; background: var(--page); color: var(--ink);
-         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  body { margin: 0; padding: 22px 24px 48px; color: var(--ink);
+         background: radial-gradient(720px 300px at 0 0, var(--glow-below), transparent 72%) no-repeat,
+                     radial-gradient(720px 300px at 100% 0, var(--glow-above), transparent 72%) no-repeat,
+                     var(--page);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  h1 { margin: 0; font-size: 22px; font-weight: 680; letter-spacing: -0.015em; line-height: 1.25; }
   .sub { margin: 2px 0 0; color: var(--ink2); }
 
-  .top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; }
-  .tiles { display: flex; flex-wrap: wrap; gap: 12px; }
-  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 190px; }
-  .tile .k { color: var(--ink2); font-size: 12px; }
-  .tile .v { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .tile .d { color: var(--ink2); font-size: 12px; white-space: nowrap; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink2); flex: none; }
+  .top { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; }
+  .brand { display: flex; gap: 14px; align-items: flex-start; flex: 1 1 420px; min-width: 0; }
+  .brand .sub { max-width: 68ch; }
+  /* The mark: two lines leaving one point, perp above (red) and stock below (blue). */
+  .mark { flex: none; width: 40px; height: 40px; border-radius: 11px; margin-top: 2px;
+          box-shadow: 0 0 0 1px var(--border), var(--shadow); }
+  .brand .by { margin-top: 6px; font-size: 12.5px; }
+  .by a { color: inherit; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+  .by a:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+  .tiles { display: grid; grid-auto-flow: column; background: var(--surface); border: 1px solid var(--border);
+           border-radius: 12px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
+  .tile { padding: 10px 16px 11px; min-width: 170px; }
+  .tile + .tile { border-left: 1px solid var(--grid); }
+  .tile .k { color: var(--ink2); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .tile .v { font-size: 17px; font-weight: 650; display: flex; align-items: center; gap: 8px; white-space: nowrap; margin-top: 1px; }
+  .tile .d { color: var(--ink2); font-size: 12px; white-space: pre-line; }
+  .dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--ink2); flex: none; }
   .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.crit { background: var(--crit); }
-  .feeds { display: grid; gap: 2px; margin-top: 3px; }
+  /* A live feed breathes: a ring fades out around its dot. */
+  .dot.good::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--good);
+                     animation: ping 2.4s ease-out infinite; }
+  @keyframes ping { from { transform: scale(1); opacity: 0.5; } 70%, to { transform: scale(2.8); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .dot.good::after { display: none; } }
+  .feeds { display: grid; gap: 2px; margin-top: 4px; }
   .feed { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
   .feed b { font-weight: 500; color: var(--ink2); margin-left: auto; padding-left: 12px; }
 
-  .notice { margin: 16px 0 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
+  .notice { margin: 16px 0 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border);
             background: var(--surface); display: flex; gap: 10px; align-items: flex-start; }
   .notice .icon { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
                   font-size: 13px; font-weight: 700; color: var(--ink2); border: 1.5px solid var(--axis); margin-top: 1px; }
@@ -50,37 +78,51 @@
   .notice p { margin: 0; }
   .notice p + p { margin-top: 4px; color: var(--ink2); }
 
-  .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 16px 0 10px; color: var(--ink2); font-size: 13px; }
-  .controls input[type=search] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis);
-                                 border-radius: 8px; padding: 6px 10px; width: 170px; }
-  .controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-  .legend { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 18px 0 10px; color: var(--ink2); font-size: 13px; }
+  .controls input[type=search] { font: inherit; color: var(--ink); border: 1px solid var(--axis); border-radius: 9px;
+                                 padding: 6px 10px 6px 30px; width: 190px;
+                                 background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3 3'/%3E%3C/svg%3E") 9px 50% / 14px no-repeat; }
+  .controls input[type=search]:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .controls input[type=checkbox] { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
+  .controls label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  #count { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-left: auto; font-size: 12.5px; }
   .legend span { display: flex; align-items: center; gap: 6px; }
   .swatch { width: 14px; height: 10px; border-radius: 3px; }
 
   /* The box grows with the table (the page scrolls sideways in a narrow window) so the header can stick to the viewport. */
-  .tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: clip; width: max-content; min-width: 100%; }
+  .tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: clip;
+               width: max-content; min-width: 100%; box-shadow: var(--shadow); }
   table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { padding: 6px 10px; text-align: right; white-space: nowrap; }
-  thead th { font-weight: 500; font-size: 12px; color: var(--ink2); background: var(--surface); }
-  thead th { position: sticky; z-index: 1; }
-  thead tr.groups th { top: 0; height: 36px; text-align: center; color: var(--ink); font-weight: 600; font-size: 13px; padding-top: 10px; }
-  thead tr.cols th { top: 36px; border-bottom: 1px solid var(--axis); }
+  th, td { padding: 6px 8px; text-align: right; white-space: nowrap; }
+  thead th { font-weight: 500; font-size: 12px; color: var(--ink2); background: var(--band); }
+  thead th { position: sticky; z-index: 2; }
+  thead tr.groups th { top: 0; height: 36px; text-align: center; color: var(--ink); font-weight: 650; font-size: 13px; padding-top: 10px; }
+  thead tr.cols th { top: 36px; border-bottom: 1px solid var(--axis); padding-bottom: 8px; }
   thead th.sortable { cursor: pointer; user-select: none; }
   thead th.sortable:hover { color: var(--ink); }
+  thead th[aria-sort] { color: var(--ink); }
   thead th[aria-sort]::after { content: " ▼"; font-size: 9px; }
   thead th[aria-sort=ascending]::after { content: " ▲"; }
   tbody td, tbody th { border-top: 1px solid var(--grid); }
+  tbody tr:first-child > * { border-top: 0; }
   tbody tr:hover > * { background: var(--page); }
-  tbody th { text-align: left; font-weight: 600; }
+  tbody th { text-align: left; font-weight: 650; letter-spacing: 0.01em; background: var(--surface); }
+  /* The ticker column stays in view when the page scrolls sideways; it carries the line that
+     separates it from the first price column, whichever that is. */
+  tbody th, thead th:first-child { position: sticky; left: 0; padding-left: 14px; border-right: 1px solid var(--grid); }
+  thead th:first-child { z-index: 3; }
+  tbody th { z-index: 1; }  /* above the bars of the cells that slide under it */
+  tbody tr:hover th { box-shadow: inset 2px 0 0 var(--ink); }
   .gs { border-left: 1px solid var(--grid); }  /* group separator */
+  .dx.gs, body:not(.has-direct) .bn.gs { border-left: 0; }
   td.na { color: var(--ink2); }
-  td.diff { padding-right: 10px; }
+  td.diff { padding-right: 8px; }
   /* Two-line value: the main number, and the same thing in another unit underneath. */
   .nums { display: inline-block; vertical-align: middle; text-align: right; min-width: 50px; line-height: 1.25; }
   .nums .n, .nums .sub { display: block; }
   .nums .sub { font-size: 11.5px; color: var(--ink2); }
-  .bar { display: inline-block; position: relative; width: 52px; height: 10px; margin-left: 8px; vertical-align: middle; }
+  .bar { display: inline-block; position: relative; width: 46px; height: 10px; margin-left: 6px; vertical-align: middle; }
   .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
   .bar i { position: absolute; top: 0; bottom: 0; width: 0; }
   .bar i.above { left: 50%; background: var(--above); border-radius: 0 4px 4px 0; }
@@ -102,7 +144,7 @@
   .keybtn { font: inherit; font-size: 12px; color: var(--ink); background: none; border: 1px solid var(--axis);
             border-radius: 6px; padding: 0 7px; cursor: pointer; }
   .keybtn:hover { background: var(--page); }
-  dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 12px;
+  dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 14px;
            padding: 18px 20px; width: min(440px, calc(100vw - 32px)); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   dialog h2 { margin: 0 0 6px; font-size: 16px; }
@@ -117,19 +159,42 @@
   dialog button.left { margin-right: auto; }
 
   .tip { position: fixed; z-index: 5; pointer-events: none; background: var(--surface); color: var(--ink);
-         border: 1px solid var(--axis); border-radius: 10px; padding: 10px 12px; font-size: 12.5px;
+         border: 1px solid var(--axis); border-radius: 12px; padding: 10px 12px; font-size: 12.5px;
          font-variant-numeric: tabular-nums; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); max-width: 460px; }
   .tip h3 { margin: 0 0 6px; font-size: 14px; }
   .tip dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
   .tip dt { color: var(--ink2); } .tip dd { margin: 0; }
+
+  /* Narrow windows: the status panel stacks, and its long lines may wrap. */
+  @media (max-width: 900px) {
+    .tiles { grid-auto-flow: row; width: 100%; }
+    .tile + .tile { border-left: 0; border-top: 1px solid var(--grid); }
+    .legend { margin-left: 0; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 16px 14px 40px; }
+    .mark { width: 34px; height: 34px; border-radius: 9px; }
+    h1 { font-size: 20px; }
+    tbody th, thead th:first-child { padding-left: 10px; }
+  }
 </style>
 </head>
 <body>
 
 <header class="top">
-  <div>
-    <h1>Stock vs perp spreads</h1>
-    <p class="sub">US stocks against Binance and Hyperliquid perpetuals. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#141414"/>
+      <g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 20.5 12 18l5 2.5L26 9.5" stroke="#eb6263"/>
+        <path d="M6 20.5 12 21.5l5 3 9-5" stroke="#338ced"/>
+      </g>
+    </svg>
+    <div>
+      <h1>Stock vs perp spreads</h1>
+      <p class="sub">US stocks against Binance and Hyperliquid perpetuals. Stock ref = each venue's own reference price<span class="dx">; Stock price = quote from the IEX stock exchange</span>.</p>
+      <p class="sub by">Dev: Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
+    </div>
   </div>
   <div class="tiles">
     <div class="tile">
@@ -499,7 +564,7 @@ function showStatus(m) {
   const s = m.session;
   const next = s.next ? `${s.next.label} ${etClock.format(s.next.at)} ET, ${untilText(s.next.at - m.t)}` : '';
   setText($('s-label'), s.label + (s.early ? ' (closes 13:00)' : ''));
-  setText($('s-detail'), `${s.et} ET · next: ${next}`);
+  setText($('s-detail'), `${s.et} ET\nNext: ${next}`);
   $('s-dot').className = 'dot ' + (s.code === 'regular' ? 'good' : s.code === 'closed' ? 'warn' : '');
   document.body.classList.toggle('derived', !s.stockTrading);
   for (const w of document.querySelectorAll('.ref-word')) setText(w, s.stockTrading ? 'Stock' : 'Venue');

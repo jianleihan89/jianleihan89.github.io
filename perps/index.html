@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Stock vs perp spreads</title>
-<meta name="description" content="Live price differences between US stocks and their perpetuals on Binance, Hyperliquid and other venues.">
+<meta name="description" content="Live price differences between US and Hong Kong stocks and their perpetuals on Binance, Hyperliquid and other venues.">
 <!-- What a shared link shows in WeChat, X and other apps: title, one line of text, and the icon. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="stockperp.ai">
 <meta property="og:title" content="Stock vs perp spreads">
-<meta property="og:description" content="Live price differences between US stocks and their perpetuals on Binance, Hyperliquid and other venues.">
+<meta property="og:description" content="Live price differences between US and Hong Kong stocks and their perpetuals on Binance, Hyperliquid and other venues.">
 <meta property="og:url" content="https://stockperp.ai/">
 <meta property="og:image" content="https://stockperp.ai/icon.png">
 <meta property="og:image:type" content="image/png">
@@ -98,7 +98,7 @@
   @media (prefers-reduced-motion: reduce) { .dot.good::after { display: none; } }
   .feeds { display: grid; gap: 2px; margin-top: 4px; }
   .feeds.many { grid-template-columns: auto auto; column-gap: 22px; } /* more than three venues on screen */
-  .feeds.many .feed:not([data-v]) { grid-column: 1 / -1; }             /* the stock exchange's line, under both columns */
+  .feeds.many .feed:not([data-v]) { grid-column: 1 / -1; }             /* the stock market quote's line, under both columns */
   .feed { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
   .feed b { font-weight: 500; color: var(--ink2); margin-left: auto; padding-left: 12px; }
 
@@ -129,9 +129,6 @@
   .chip:hover { border-color: var(--ink2); }
   .chip[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
   .chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .pairpick { margin-left: 8px; display: flex; align-items: center; gap: 7px; }
-  .pairpick select { font: inherit; font-size: 12.5px; color: var(--ink); background: var(--surface);
-                     border: 1px solid var(--axis); border-radius: 8px; padding: 2px 6px; }
   #count { font-variant-numeric: tabular-nums; }
   .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-left: auto; font-size: 12.5px; }
   .legend span { display: flex; align-items: center; gap: 6px; }
@@ -163,7 +160,7 @@
   tbody th { z-index: 1; }  /* above the bars of the cells that slide under it */
   tbody tr:hover th { box-shadow: inset 2px 0 0 var(--ink); }
   .gs { border-left: 1px solid var(--grid); }  /* group separator */
-  body:not(.has-direct) .first.gs { border-left: 0; }
+  body:not(.has-close):not(.has-mm) .first.gs { border-left: 0; }
   td.na { color: var(--ink2); }
   /* Two-line value: the main number, and the same thing in another unit underneath. */
   .nums { display: inline-block; vertical-align: middle; text-align: right; min-width: 50px; line-height: 1.25; }
@@ -176,34 +173,37 @@
   .bar i.below { right: 50%; background: var(--below); border-radius: 4px 0 0 4px; }
   .empty td { text-align: center; color: var(--ink2); padding: 28px; }
 
-  /* Stock market closed: the reference columns are venue-derived, mark them as such. */
+  /* Stock market closed: the reference columns are venue-derived, mark them as such. The heading
+     follows the US market; each row follows its own stock's market (a Hong Kong stock: Hong Kong's). */
   .tag { display: none; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600;
          background: var(--warn); color: #0b0b0b; }
   .derived .tag { display: inline-block; }
-  .derived td.ref { font-style: italic; color: var(--ink2); }
-  /* Direct exchange quotes are optional (they need an API key): no column until the server has them. */
-  body:not(.has-direct) .dx, body:not(.has-direct) .day { display: none; } /* the day return needs the stock's last close, which comes with them */
-  td.dx.stale { font-style: italic; color: var(--ink2); }
+  tr.off td.ref { font-style: italic; color: var(--ink2); }
+  /* A stock that trades in Hong Kong: a small mark after its ticker. */
+  .mk { margin-left: 6px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--axis); font-size: 10.5px;
+        font-weight: 600; color: var(--ink2); vertical-align: 1px; }
+  /* The day return needs the stocks' last closing prices, which are optional (they need an API key): no column without them. */
+  body:not(.has-close) .day { display: none; }
+  td.mm.stale { font-style: italic; color: var(--ink2); }
+  /* Perp − stock: a difference that had to be taken against the venue's reference instead (no live stock quote). */
+  .has-mm td.byref .nums { font-style: italic; color: var(--ink2); }
+  /* The column's name, and the legend's line about it, depend on whether there are stock quotes at all. */
+  body:not(.has-mm) .if-quotes, .has-mm .if-no-quotes { display: none; }
+  /* The stock market quotes come from a separate source: no column and no line among the feeds while it has never answered. */
+  body:not(.has-mm) .mm, body:not(.has-mm-feed) .mmline { display: none; }
+  body:not(.has-close) .mm.gs { border-left: 0; } /* then it follows the ticker column, which has the line */
   /* The connection is down: dim the table. One venue down: its columns, through the "dim" style element. */
   .server-down tbody { opacity: 0.35; }
 
-  /* Hosted copy only: the reader's own Alpaca key, typed in here and kept in this browser. */
-  .keybtn { font: inherit; font-size: 12px; color: var(--ink); background: none; border: 1px solid var(--axis);
-            border-radius: 6px; padding: 0 7px; cursor: pointer; }
-  .keybtn:hover { background: var(--page); }
   dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 14px;
            padding: 18px 20px; width: min(440px, calc(100vw - 32px)); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   dialog h2 { margin: 0 0 6px; font-size: 16px; }
   dialog p { margin: 0 0 8px; color: var(--ink2); font-size: 13px; }
-  dialog label { display: block; font-size: 12px; color: var(--ink2); margin-top: 10px; }
-  dialog input { display: block; width: 100%; margin-top: 3px; font: inherit; color: var(--ink); background: var(--page);
-                 border: 1px solid var(--axis); border-radius: 8px; padding: 7px 10px; }
   dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
   dialog button { font: inherit; border-radius: 8px; padding: 6px 14px; cursor: pointer; border: 1px solid var(--axis);
                   background: var(--surface); color: var(--ink); }
   dialog button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-  dialog button.left { margin-right: auto; }
   #wx-dialog { width: min(360px, calc(100vw - 32px)); text-align: center; }
   #wx-dialog .actions { justify-content: center; flex-wrap: wrap; }
   /* The code keeps its white card in dark mode too: scanners want dark squares on white. */
@@ -250,12 +250,12 @@
     </svg>
     <div>
       <h1 data-t="h1">Stock vs perp spreads</h1>
-      <p class="sub"><span data-t="sub1">US stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price</span><span class="dx" data-t="sub2">; Stock price = quote from the IEX stock exchange</span><span data-t="stop">.</span></p>
+      <p class="sub"><span data-t="sub1">US and Hong Kong stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price</span><span class="mm" data-t="sub3">; Stock market quote = the stock’s own price for the session in progress</span><span data-t="stop">.</span></p>
       <div class="meta">
         <p class="sub by">Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
         <div class="share" role="group" aria-label="Share this page" data-t-aria="shareGroup">
           <span data-t="share">Share</span>
-          <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%20stocks%20and%20their%20perpetuals%20on%20Binance%2C%20Hyperliquid%20and%20other%20venues&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
+          <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%20and%20Hong%20Kong%20stocks%20and%20their%20perpetuals%20on%20Binance%2C%20Hyperliquid%20and%20other%20venues&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
           <button type="button" class="sharebtn" id="share-wechat"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.5c-5 0-9 3.3-9 7.4 0 2.3 1.3 4.4 3.3 5.7L5.5 20l3.7-1.9c.9.2 1.8.3 2.8.3 5 0 9-3.3 9-7.5S17 3.5 12 3.5ZM8.7 9.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm6.6 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg><span data-t="wechat">WeChat</span></button>
           <button type="button" class="sharebtn" id="share-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span data-t="copyLink">Copy link</span></button>
           <button type="button" class="sharebtn" id="share-more" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg><span data-t="more">More</span></button>
@@ -276,7 +276,7 @@
     <div class="tile">
       <div class="k" data-t="feeds">Feeds</div>
       <div class="feeds" id="feeds">
-        <div class="feed"><span class="dot" id="f-dx-dot"></span><span data-t="iex">Stock exchange (IEX)</span><b id="f-dx">…</b><button type="button" class="keybtn" id="key-btn" hidden>add key</button></div>
+        <div class="feed mmline"><span class="dot" id="f-mm-dot"></span><span data-t="quote">Stock market quote</span><b id="f-mm">…</b></div>
       </div>
     </div>
     <div class="tile">
@@ -293,7 +293,6 @@
   <div class="venuesrow">
     <span data-t="venues">Venues</span>
     <div class="chips" id="venues" role="group" aria-label="Venues to show" data-t-aria="venuesGroup"></div>
-    <div class="pairpick" id="pairpick" hidden><span data-t="compare">Compare</span> <select id="pair-a" aria-label="Compare this venue" data-t-aria="compareA"></select> − <select id="pair-b" aria-label="against this venue" data-t-aria="compareB"></select></div>
   </div>
   <input type="search" id="q" placeholder="Filter tickers" aria-label="Filter tickers" data-t-ph="filter" data-t-aria="filter">
   <label id="both-label"><input type="checkbox" id="both"> <span id="both-text">On both venues only</span></label>
@@ -302,6 +301,7 @@
     <span><i class="swatch" style="background:var(--below)"></i><span data-t="below">below</span></span>
     <span><i class="swatch" style="background:var(--above)"></i><span data-t="above">above</span></span>
     <span data-t="legendDiff">differences in dollars, percent underneath · full bar = 0.20%</span>
+    <span class="if-quotes" data-t="legendStock">Perp − stock: against the stock market quote while the stock trades; in italics against the venue’s reference when it does not</span>
     <span data-t="legendFund">funding above zero: longs pay shorts · h:mm:ss = time left to the next payment</span>
   </div>
 </div>
@@ -316,21 +316,6 @@
 </div>
 
 <div class="tip" id="tip" hidden></div>
-
-<dialog id="key-dialog" aria-labelledby="key-title">
-  <form method="dialog" id="key-form">
-    <h2 id="key-title" data-t="keyTitle">Stock exchange quotes</h2>
-    <p data-t="keyP1">Optional. With your own free Alpaca API key, this page adds a Stock price column with quotes from the IEX stock exchange.</p>
-    <p data-t="keyP2">The key is kept only in this browser and is sent only to Alpaca (data.alpaca.markets), straight from this page.</p>
-    <label><span data-t="keyId">API key ID</span> <input id="key-id" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
-    <label><span data-t="keySecret">Secret key</span> <input id="key-secret" type="password" autocomplete="off" spellcheck="false"></label>
-    <div class="actions">
-      <button type="button" class="left" id="key-remove" hidden data-t="keyRemove">Remove key</button>
-      <button type="button" id="key-cancel" data-t="cancel">Cancel</button>
-      <button type="submit" class="primary" data-t="save">Save</button>
-    </div>
-  </form>
-</dialog>
 
 <dialog id="wx-dialog" aria-labelledby="wx-title">
   <h2 id="wx-title" data-t="wxTitle">Share on WeChat</h2>
@@ -354,15 +339,17 @@ const $ = (id) => document.getElementById(id);
 // Local version: the page comes from server.mjs on this computer and reads its stream.
 // Hosted version (any address that is not this computer, or ?mode=browser to try it locally):
 // there is no server, so the page imports engine.mjs and holds the exchange connections itself.
+// The stock market quotes are the one thing it cannot fetch itself: it reads them from the site's
+// own function, which is handed them by the computer that has their source.
 const IS_LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const BROWSER_MODE = !IS_LOCAL || new URLSearchParams(location.search).get('mode') === 'browser';
 const BAR_FULL_BP = 20; // a full bar is 0.20%
 const FEED_STALE_MS = 15000;
 
-const data = new Map();   // ticker -> raw row: { s, dx, and under each venue's id a leg {bid,ask,ref,vol,fund,...} | null }
+const data = new Map();   // ticker -> raw row: { s, pc, pcd, mm, and under each venue's id a leg {bid,ask,ref,vol,fund,...} | null }
 const view = new Map();   // ticker -> { tr, cells, d }  (d = derived numbers, see derive())
 let fx = null;            // USDT per 1 USDC
-let direct = null;        // direct exchange quotes: { enabled, open, ok, error }
+let usTrading = true, hkTrading = false; // is each stock market trading: a row's reference prices are marked when its own is not
 let lastStatus = null;    // the latest message, to redraw the status when the venues on screen change
 let sortKey = 'vol', sortDir = -1, filterText = '', bothOnly = false, hoverSym = null;
 
@@ -385,44 +372,58 @@ const TEXT = {
   en: {
     title: 'Stock vs perp spreads',
     h1: 'Stock vs perp spreads',
-    sub1: "US stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price",
-    sub2: '; Stock price = quote from the IEX stock exchange',
+    sub1: "US and Hong Kong stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price",
+    sub3: '; Stock market quote = the stock\u2019s own price for the session in progress',
     stop: '.',
     shareGroup: 'Share this page', share: 'Share', wechat: 'WeChat', copyLink: 'Copy link', copied: 'Copied', copyFailed: 'Copy failed', more: 'More',
-    shareText: 'Stock vs perp spreads: live price differences between US stocks and their perpetuals on Binance, Hyperliquid and other venues',
+    shareText: 'Stock vs perp spreads: live price differences between US and Hong Kong stocks and their perpetuals on Binance, Hyperliquid and other venues',
     langGroup: 'Language',
-    market: 'US stock market', connecting: 'connecting…', feeds: 'Feeds', iex: 'Stock exchange (IEX)', addKey: 'add key', key: 'key',
+    market: 'US stock market', connecting: 'connecting…', feeds: 'Feeds', quote: 'Stock market quote',
     fxNote: 'USDT prices are divided by this',
     connectingNotice: 'Connecting…',
-    venues: 'Venues', venuesGroup: 'Venues to show', compare: 'Compare', compareA: 'Compare this venue', compareB: 'against this venue',
+    venues: 'Venues', venuesGroup: 'Venues to show',
     filter: 'Filter tickers',
     bothOnly: (n) => (n === 2 ? 'On both venues only' : `On all ${n} venues only`),
     count: (onScreen, listed) => `${onScreen} of ${listed} tickers`,
     legend: 'Legend', below: 'below', above: 'above',
     legendDiff: 'differences in dollars, percent underneath · full bar = 0.20%',
     legendFund: 'funding above zero: longs pay shorts · h:mm:ss = time left to the next payment',
+    legendStock: 'Perp − stock: against the stock market quote while the stock trades; in italics against the venue\u2019s reference when it does not',
     waiting: 'Waiting for data…',
     // the table
-    ticker: 'Ticker', exchange: 'IEX exchange', stockPrice: 'Stock price',
+    ticker: 'Ticker', stockPrice: 'Stock price',
     refStock: 'Stock', refVenue: 'Venue', refRest: (ref) => ` ref<br>(${ref})`,
     refName: { index: 'index', oracle: 'oracle' }, refLong: { index: 'index', oracle: 'oracle' },
-    tag: 'venue-derived', perpMid: 'Perp mid', perpRef: 'Perp − ref', fundYear: 'Funding / year', sortPct: 'Sorts by the percent',
-    perp: 'Perp', ref: 'Ref', vol: '24h volume',
+    tag: 'venue-derived', perpMid: 'Perp mid', perpRef: 'Perp − ref', perpStock: 'Perp − stock', fundYear: 'Funding / year', sortPct: 'Sorts by the percent',
+    perpStockTitle: 'The perp against the stock market quote while the stock is trading (pre-market, after-hours and overnight included). Without a live quote: against the venue\u2019s own reference, in italics. Sorts by the percent',
+    vol: '24h volume',
     dayReturn: 'Day return', dayHow: 'Avg ref vs close',
     dayTitle: 'The average of the reference prices on screen against the stock\u2019s last closing price. Sorts by the percent',
     closeAt: (px) => `close ${px}`,
     et: (clock) => `${clock} ET`,
-    lastTrade: (when) => `last trade ${when}`, closedAt: (when) => `closed · ${when}`, otherStock: 'other stock?',
+    otherStock: 'other stock?',
     rate: (pct, hours) => `${pct}%/${hours}h`,
+    // the stock market quote: the price of the session in progress, and Hong Kong stocks
+    mmTitle: 'The stock\u2019s own price for the session in progress: regular, pre-market, after-hours or overnight. For the most traded US tickers and the Hong Kong stocks',
+    sessionShort: { regular: 'regular', pre: 'pre-market', post: 'after-hours', overnight: 'overnight' },
+    mmLive: (session, when) => `${session} · ${when}`,
+    mmWaiting: (session) => `${session} · no update yet`,
+    mmEarlier: (session) => `${session} close`,
+    hkt: (clock) => `${clock} HKT`,
+    hkBadge: (code, hkd) => `Hong Kong stock${code ? ' ' + code : ''}${hkd ? ' · this perp is priced in Hong Kong dollars' : ''}`,
+    tipMmLine: (last, pre, post, night) => `regular ${last} · pre-market ${pre} · after-hours ${post} · overnight ${night}`,
+    tipMmHk: (hkd, usd, rate) => `HK$${hkd}${usd ? ` · $${usd} at ${rate} Hong Kong dollars to the US dollar` : ''}`,
+    off: 'off',
+    mmLists: (n, hk) => `Quotes for the ${n} most traded US tickers${hk ? ` and ${hk} Hong Kong stocks` : ''}`,
+    mmOff: (why) => `No stock market quotes: ${why || 'their source is not answering'}`,
+    hkTrading: 'Hong Kong: trading', hkClosed: 'Hong Kong: closed',
     // the hover detail
-    tipIex: 'IEX exchange',
     tipDay: 'Day return',
     tipDayLine: (avg, close, day, gap, pct) => `avg ref ${avg} · last close ${close} (${day}) · ${gap} · ${pct}`,
-    tipIexLine: (bid, ask, last, when) => `bid ${bid} · ask ${ask} · last ${last}${when && ' at ' + when}`,
     tipQuotes: (bid, ask, ref, px) => `bid ${bid} · ask ${ask} · ${ref} ${px}`,
     tipIn: (name, currency) => `${name}, ${currency}`,
     tipMid: (mid, ref, px) => `mid ${mid} · ${ref} ${px}`,
-    tipPrem: (name) => `${name} perp − ref`, tipXPerp: (names) => `${names} perp`, tipXRef: (names) => `${names} ref`,
+    tipPrem: (name) => `${name} perp − ref`, tipPremStock: (name) => `${name} perp − stock`,
     tipFund: (name) => `${name} funding`,
     tipFundLine: (rate, year, when) => `${rate} · ${year} a year${when}`,
     nextPayment: (until) => ` · next payment ${until}`,
@@ -432,10 +433,8 @@ const TEXT = {
     early: ' (closes 13:00)',
     sDetail: (clock, next) => `${clock} ET\nNext: ${next}`,
     next: (session, clock, until) => `${session} ${clock} ET, ${until}`,
-    live: 'live', down: 'down', error: 'error', closed: 'closed', noKey: 'no key',
+    live: 'live', down: 'down', error: 'error',
     lists: (n) => `Lists ${n} of this page\u2019s tickers`,
-    dxHintHosted: 'Add your own Alpaca API key to show stock exchange quotes',
-    dxHintLocal: 'Add an Alpaca API key to .env to switch this on (see .env.example)',
     reason: (r) => r,
     refOf: (name, ref) => `${name} ${ref}`, refOfs: (name, ref) => `${name}\u2019s ${ref}`, comma: ', ',
     nLoadFail: 'Could not load the list of markets', nLoadFail2: (err) => `${err}. Retrying every few seconds.`,
@@ -453,55 +452,63 @@ const TEXT = {
     nConnecting: 'Connecting to the exchanges…',
     nModule: 'This page could not load its data module.',
     // the dialogs
-    keyTitle: 'Stock exchange quotes',
-    keyP1: 'Optional. With your own free Alpaca API key, this page adds a Stock price column with quotes from the IEX stock exchange.',
-    keyP2: 'The key is kept only in this browser and is sent only to Alpaca (data.alpaca.markets), straight from this page.',
-    keyId: 'API key ID', keySecret: 'Secret key', keyRemove: 'Remove key', cancel: 'Cancel', save: 'Save',
-    keySaved: 'saved — leave empty to keep it',
     wxTitle: 'Share on WeChat',
     wxScan: 'Scan this code with WeChat to open the page, then share it from the ··· menu at the top right.',
     wxInside: 'You are already in WeChat: tap ··· at the top right and choose who to send this page to.',
     wxNative: 'Share from this device', close: 'Close',
   },
   zh: {
-    title: '美股与永续合约价差',
-    h1: '美股与永续合约价差',
-    sub1: '美股与 Binance、Hyperliquid 等平台永续合约之间的实时价差。股票参考价 = 各平台自己的参考价格',
-    sub2: '；股票价格 = IEX 交易所的报价',
+    title: '美股、港股与永续合约价差',
+    h1: '美股、港股与永续合约价差',
+    sub1: '美股、港股与 Binance、Hyperliquid 等平台永续合约之间的实时价差。股票参考价 = 各平台自己的参考价格',
+    sub3: '；股票市场报价 = 股票在当前交易时段的价格',
     stop: '。',
     shareGroup: '分享本页', share: '分享', wechat: '微信', copyLink: '复制链接', copied: '已复制', copyFailed: '复制失败', more: '更多',
-    shareText: '美股与永续合约价差：美股与 Binance、Hyperliquid 等平台永续合约之间的实时价差',
+    shareText: '美股、港股与永续合约价差：美股、港股与 Binance、Hyperliquid 等平台永续合约之间的实时价差',
     langGroup: '语言',
-    market: '美股市场', connecting: '连接中…', feeds: '数据源', iex: '证券交易所（IEX）', addKey: '添加密钥', key: '密钥',
+    market: '美股市场', connecting: '连接中…', feeds: '数据源', quote: '股票市场报价',
     fxNote: 'USDT 计价的价格均除以该汇率',
     connectingNotice: '连接中…',
-    venues: '交易平台', venuesGroup: '要显示的交易平台', compare: '对比', compareA: '对比的平台', compareB: '被对比的平台',
+    venues: '交易平台', venuesGroup: '要显示的交易平台',
     filter: '筛选代码',
     bothOnly: (n) => (n === 2 ? '只看两个平台都有的' : `只看 ${n} 个平台都有的`),
     count: (onScreen, listed) => `${onScreen} / ${listed} 个代码`,
     legend: '图例', below: '低于', above: '高于',
     legendDiff: '价差以美元计，下方为百分比 · 满格 = 0.20%',
     legendFund: '资金费率为正：多头付给空头 · 时:分:秒 = 距下次结算的时间',
+    legendStock: '合约 − 股票：股票交易时对比股票市场报价；不交易时对比平台参考价，以斜体显示',
     waiting: '等待数据…',
-    ticker: '代码', exchange: 'IEX 交易所', stockPrice: '股票价格',
+    ticker: '代码', stockPrice: '股票价格',
     refStock: '股票', refVenue: '平台', refRest: (ref) => `参考价<br>（${ref}）`,
     refName: { index: '指数', oracle: '预言机' }, refLong: { index: '指数价', oracle: '预言机价' },
-    tag: '平台推算', perpMid: '合约中间价', perpRef: '合约 − 参考价', fundYear: '资金费率 / 年', sortPct: '按百分比排序',
-    perp: '合约', ref: '参考价', vol: '24小时成交额',
+    tag: '平台推算', perpMid: '合约中间价', perpRef: '合约 − 参考价', perpStock: '合约 − 股票', fundYear: '资金费率 / 年', sortPct: '按百分比排序',
+    perpStockTitle: '股票交易时（含盘前、盘后和夜盘），合约价对比股票市场报价；没有实时报价时，对比平台自己的参考价，以斜体显示。按百分比排序',
+    vol: '24小时成交额',
     dayReturn: '当日涨跌幅', dayHow: '参考价均值较收盘',
     dayTitle: '屏幕上各平台参考价的平均值，对比该股票上一次的收盘价。按百分比排序',
     closeAt: (px) => `收盘 ${px}`,
     et: (clock) => `美东 ${clock}`,
-    lastTrade: (when) => `最新成交 · ${when}`, closedAt: (when) => `已收盘 · ${when}`, otherStock: '或为其他股票',
+    otherStock: '或为其他股票',
     rate: (pct, hours) => `${pct}%/${hours}小时`,
-    tipIex: 'IEX 交易所',
+    mmTitle: '股票在当前交易时段的价格：常规、盘前、盘后或夜盘。覆盖成交额最高的美股代码和港股',
+    sessionShort: { regular: '常规', pre: '盘前', post: '盘后', overnight: '夜盘' },
+    mmLive: (session, when) => `${session} · ${when}`,
+    mmWaiting: (session) => `${session} · 暂无更新`,
+    mmEarlier: (session) => `${session}收盘价`,
+    hkt: (clock) => `香港 ${clock}`,
+    hkBadge: (code, hkd) => `港股${code ? ' ' + code : ''}${hkd ? ' · 该合约以港元计价' : ''}`,
+    tipMmLine: (last, pre, post, night) => `常规 ${last} · 盘前 ${pre} · 盘后 ${post} · 夜盘 ${night}`,
+    tipMmHk: (hkd, usd, rate) => `HK$${hkd}${usd ? ` · 按 1 美元兑 ${rate} 港元折合 $${usd}` : ''}`,
+    off: '未开启',
+    mmLists: (n, hk) => `覆盖成交额最高的 ${n} 个美股代码${hk ? `和 ${hk} 只港股` : ''}`,
+    mmOff: (why) => `没有股票市场报价：${why || '报价来源没有响应'}`,
+    hkTrading: '港股：交易中', hkClosed: '港股：休市',
     tipDay: '当日涨跌幅',
     tipDayLine: (avg, close, day, gap, pct) => `参考价均值 ${avg} · 上次收盘 ${close}（${day}）· ${gap} · ${pct}`,
-    tipIexLine: (bid, ask, last, when) => `买 ${bid} · 卖 ${ask} · 最新 ${last}${when && '（' + when + '）'}`,
     tipQuotes: (bid, ask, ref, px) => `买 ${bid} · 卖 ${ask} · ${ref} ${px}`,
     tipIn: (name, currency) => `${name}（${currency}）`,
     tipMid: (mid, ref, px) => `中间价 ${mid} · ${ref} ${px}`,
-    tipPrem: (name) => `${name} 合约 − 参考价`, tipXPerp: (names) => `${names} 合约`, tipXRef: (names) => `${names} 参考价`,
+    tipPrem: (name) => `${name} 合约 − 参考价`, tipPremStock: (name) => `${name} 合约 − 股票`,
     tipFund: (name) => `${name} 资金费率`,
     tipFundLine: (rate, year, when) => `${rate} · 年化 ${year}${when}`,
     nextPayment: (until) => ` · 下次结算：${until}`,
@@ -510,10 +517,8 @@ const TEXT = {
     early: '（13:00 提前收盘）',
     sDetail: (clock, next) => `美东时间 ${clock}\n下一时段：${next}`,
     next: (session, clock, until) => `${session}，美东 ${clock}，${until}`,
-    live: '实时', down: '中断', error: '出错', closed: '休市', noKey: '无密钥',
+    live: '实时', down: '中断', error: '出错',
     lists: (n) => `该平台覆盖本页 ${n} 个代码`,
-    dxHintHosted: '填入你自己的 Alpaca API 密钥，即可显示交易所报价',
-    dxHintLocal: '在 .env 中填入 Alpaca API 密钥即可开启（见 .env.example）',
     reason: (r) => (r === 'weekend' ? '周末' : r === 'early close' ? '提前收盘'
       : r?.startsWith('holiday: ') ? '假日：' + (HOLIDAYS_ZH[r.slice(9)] || r.slice(9)) : r),
     refOf: (name, ref) => `${name} ${ref}`, refOfs: (name, ref) => `${name} 的${ref}`, comma: '、',
@@ -531,11 +536,6 @@ const TEXT = {
     nNoServer2: (url) => `请在项目文件夹中运行“node server.mjs”（地址为 ${url}）。服务器启动后，本页会自动连接。`,
     nConnecting: '正在连接各交易平台…',
     nModule: '本页无法加载数据模块。',
-    keyTitle: '交易所报价',
-    keyP1: '可选。填入你自己的免费 Alpaca API 密钥后，本页会增加“股票价格”一列，显示 IEX 交易所的报价。',
-    keyP2: '密钥只保存在本浏览器中，并且只由本页直接发送给 Alpaca（data.alpaca.markets）。',
-    keyId: 'API 密钥 ID', keySecret: '私密密钥', keyRemove: '删除密钥', cancel: '取消', save: '保存',
-    keySaved: '已保存，留空则保持不变',
     wxTitle: '分享到微信',
     wxScan: '微信扫一扫打开本页，再点右上角「···」分享给朋友或朋友圈。',
     wxInside: '已在微信中打开：点右上角「···」即可分享给朋友或朋友圈。',
@@ -562,7 +562,10 @@ const FORMATS = Object.fromEntries(Object.keys(TEXT).map((l) => {
   const make = (parts) => new Intl.DateTimeFormat(locale, { timeZone: 'America/New_York', hourCycle: 'h23', ...parts });
   const day = make({ weekday: 'short' }), time = make({ hour: '2-digit', minute: '2-digit' }), timeSec = make({ hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const date = make({ weekday: 'short', month: 'short', day: 'numeric' });
+  const hk = (parts) => new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Hong_Kong', hourCycle: 'h23', ...parts });
+  const hkDay = hk({ weekday: 'short' }), hkClock = hk({ hour: '2-digit', minute: '2-digit' });
   return [l, {
+    hkTime: (ms) => hkClock.format(ms), hkDayTime: (ms) => `${hkDay.format(ms)} ${hkClock.format(ms)}`, // Hong Kong stocks: Hong Kong time
     date: (ymd) => date.format(Date.parse(ymd + 'T12:00:00Z')),     // a day given as 2026-12-21: Mon, Dec 21
     time: (ms) => time.format(ms),                                  // 16:59
     dayTime: (ms) => `${day.format(ms)} ${time.format(ms)}`,        // Tue 04:00, 周二 04:00
@@ -573,7 +576,6 @@ const FORMATS = Object.fromEntries(Object.keys(TEXT).map((l) => {
 const fmt = () => FORMATS[lang];
 const refName = (v) => t('refName')[v.ref] || v.ref; // what a venue's reference price is, in a heading
 const refLong = (v) => t('refLong')[v.ref] || v.ref; // and in a sentence
-let refreshKeyButton = () => {};                     // hosted version: the "add key" button's text
 
 /** Put the fixed text of the page (everything marked data-t…) into the reader's language. */
 function applyStatic() {
@@ -602,7 +604,6 @@ function setLang(next) {
   setText($('both-text'), t('bothOnly', shown.length));
   if (lastStatus) showStatus(lastStatus);
   if (notice) setNotice(notice.kind, notice.icon, notice.make); // the notice that was up, e.g. a lost connection
-  refreshKeyButton();
 }
 $('langs').addEventListener('click', (e) => setLang(e.target.closest('.langbtn')?.dataset.lang));
 
@@ -616,10 +617,10 @@ const BASE_VENUES = [
   { id: 'hl', name: 'Hyperliquid', short: 'HL', quote: 'USDC', ref: 'oracle' },
 ];
 const DEFAULT_VENUES = ['bn', 'hl'];
-const VENUE_STORE = 'perps.venues', PAIR_STORE = 'perps.pair';
+const VENUE_STORE = 'perps.venues';
+try { localStorage.removeItem('perps.pair'); } catch { /* private window */ } // a choice the page no longer has
 let venueList = [];       // every venue there is: { id, name, short, quote, ref, optional }
 let shown = [];           // the venues on screen, in the list's order
-let pair = [];            // [a, b]: the two venues the last column group compares, as a − b
 let onVenues = () => {};  // hosted version: tells the engine which optional venues to connect
 
 const venue = (id) => venueList.find((v) => v.id === id);
@@ -627,18 +628,14 @@ const venue = (id) => venueList.find((v) => v.id === id);
 function initVenues(list) {
   venueList = list.map((v) => ({ short: v.name, ...v }));
   const saved = stored(VENUE_STORE);
-  showVenues(Array.isArray(saved) && saved.some((id) => venue(id)) ? saved : DEFAULT_VENUES, stored(PAIR_STORE), false);
+  showVenues(Array.isArray(saved) && saved.some((id) => venue(id)) ? saved : DEFAULT_VENUES, false);
 }
 
 /** Put these venues on screen (in the list's order) and rebuild everything that depends on them. */
-function showVenues(ids, wantPair, save = true) {
+function showVenues(ids, save = true) {
   shown = venueList.filter((v) => ids.includes(v.id));
   if (!shown.length) shown = venueList.filter((v) => DEFAULT_VENUES.includes(v.id));
-  const on = (id) => shown.some((v) => v.id === id);
-  // The comparison: the second venue minus the first; with three or more on screen, the reader's choice.
-  pair = shown.length > 2 && Array.isArray(wantPair) && wantPair.length === 2 && wantPair[0] !== wantPair[1] && wantPair.every(on) ? wantPair
-    : shown.length > 1 ? [shown[1].id, shown[0].id] : [];
-  if (save) { store(VENUE_STORE, shown.map((v) => v.id)); store(PAIR_STORE, pair); }
+  if (save) store(VENUE_STORE, shown.map((v) => v.id));
 
   drawPicker();
   buildHead();
@@ -661,47 +658,30 @@ function drawPicker() {
     b.setAttribute('aria-pressed', String(shown.includes(v)));
     return b;
   }));
-  // With three or more venues on screen the reader chooses which two the last columns compare.
-  $('pairpick').hidden = shown.length < 3;
-  for (const [id, i] of [['pair-a', 0], ['pair-b', 1]]) {
-    $(id).replaceChildren(...shown.map((v) => new Option(v.name, v.id, false, v.id === pair[i])));
-  }
 }
 $('venues').addEventListener('click', (e) => {
   const id = e.target.closest('.chip')?.dataset.v;
   if (!id) return;
   const ids = shown.map((v) => v.id);
   const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-  if (next.length) showVenues(next, pair); // the last venue cannot be switched off
+  if (next.length) showVenues(next); // the last venue cannot be switched off
 });
-for (const [id, i] of [['pair-a', 0], ['pair-b', 1]]) {
-  $(id).addEventListener('change', (e) => {
-    const next = [...pair];
-    if (e.target.value === next[1 - i]) next[1 - i] = next[i]; // picked the other side's venue: swap them
-    next[i] = e.target.value;
-    showVenues(shown.map((v) => v.id), next);
-  });
-}
 
 function buildHead() {
-  const groups = ['<th></th>', `<th class="day">${t('dayReturn')}</th>`, `<th class="gs dx">${t('exchange')}</th>`];
+  const groups = ['<th></th>', `<th class="day">${t('dayReturn')}</th>`, `<th class="gs mm">${t('quote')}</th>`];
   const cols = [`<th class="sortable" data-key="s" style="text-align:left">${t('ticker')}</th>`,
     `<th class="sortable day" data-key="day" title="${t('dayTitle')}">${t('dayHow')}</th>`,
-    `<th class="sortable gs dx" data-key="dxPx">${t('stockPrice')}</th>`];
+    `<th class="sortable gs mm" data-key="mmPx" title="${t('mmTitle')}">${t('stockPrice')}</th>`];
   shown.forEach((v, i) => {
     const c = `v-${v.id}`, lead = `gs ${c}${i ? '' : ' first'}`;
     groups.push(`<th colspan="4" class="${lead}">${v.name} <span>· ${v.quote === 'USDT' ? 'USDT → USDC' : v.quote}</span></th>`);
     cols.push(
       `<th class="sortable ${lead}" data-key="${v.id}Ref"><span class="ref-word">${t('refStock')}</span>${t('refRest', refName(v))}<span class="tag">${t('tag')}</span></th>`,
       `<th class="sortable ${c}" data-key="${v.id}Mid">${t('perpMid')}</th>`,
-      `<th class="sortable ${c}" data-key="${v.id}Prem" title="${t('sortPct')}">${t('perpRef')}</th>`,
+      `<th class="sortable ${c}" data-key="${v.id}Prem"><span class="if-quotes" title="${t('perpStockTitle')}">${t('perpStock')}</span><span class="if-no-quotes" title="${t('sortPct')}">${t('perpRef')}</span></th>`,
       `<th class="sortable ${c}" data-key="${v.id}Fund">${t('fundYear')}</th>`,
     );
   });
-  if (pair.length) {
-    groups.push(`<th colspan="2" class="gs x">${venue(pair[0]).name} − ${venue(pair[1]).name}</th>`);
-    cols.push(`<th class="sortable gs x" data-key="xPerp" title="${t('sortPct')}">${t('perp')}</th>`, `<th class="sortable x" data-key="xRef" title="${t('sortPct')}">${t('ref')}</th>`);
-  }
   groups.push('<th class="gs"></th>');
   cols.push(`<th class="sortable gs" data-key="vol">${t('vol')}</th>`);
   $('table').tHead.innerHTML = `<tr class="groups">${groups.join('')}</tr><tr class="cols">${cols.join('')}</tr>`;
@@ -741,50 +721,55 @@ function derive(r) {
     d[v.id + 'Ref'] = ref;
     if (ref != null) { refSum += ref; refCount++; converted ||= v.quote === 'USDT'; }
     d[v.id + 'Mid'] = perp;
-    // Each difference is held twice: in dollars (...Gap, the number shown) and as a ratio in
-    // basis points (the percent line, the bar and the sort order).
-    d[v.id + 'Prem'] = bp(perp, ref);
-    d[v.id + 'Gap'] = minus(perp, ref);
     d[v.id + 'Fund'] = perYear(leg?.fund, fundHours(leg));
     d.vol += leg?.vol || 0;
     if (leg) d.any = true; else d.all = false;
   }
-  if (pair.length) {
-    const [a, b] = pair;
-    const known = fx || venue(a).quote === venue(b).quote;
-    d.xPerp = known ? bp(d[a + 'Mid'], d[b + 'Mid']) : null;
-    d.xPerpGap = known ? minus(d[a + 'Mid'], d[b + 'Mid']) : null;
-    d.xRef = known ? bp(d[a + 'Ref'], d[b + 'Ref']) : null;
-    d.xRefGap = known ? minus(d[a + 'Ref'], d[b + 'Ref']) : null;
-  }
-  // A stock exchange price far from the venues' own reference means the ticker stands for a
+  // A stock market price far from the venues' own reference means the ticker stands for a
   // different stock there, so it is flagged instead of being passed off as this stock's price.
-  const dx = directPrice(r.dx);
+  const mm = quotePrice(r.mm);
   const venueRef = r.hl?.ref ?? (r.bn?.ref == null ? null : r.bn.ref / k) ?? shown.map((v) => d[v.id + 'Ref']).find((x) => x != null);
-  const other = dx.dxPx != null && venueRef != null && Math.abs(dx.dxPx / venueRef - 1) > 0.2;
-  if (other) { dx.dxNote = t('otherStock'); dx.dxLive = false; }
+  const other = mm.mmPx != null && venueRef != null && Math.abs(mm.mmPx / venueRef - 1) > 0.2;
+  if (other) { mm.mmNote = t('otherStock'); mm.mmLive = false; }
+  // Perp − stock, per venue: the perp against the stock market quote while the stock is trading
+  // (a live quote: pre-market, after-hours and overnight count), otherwise against the venue's own
+  // reference, and ...Base says which. The quote is in dollars, and a USDC is taken as one; where
+  // the perp is priced at the Hong Kong dollar number, the quote is that number, converted like the perp.
+  // Each difference is held twice: in dollars (...Gap, the number shown) and as a ratio in basis
+  // points (the percent line, the bar and the sort order).
+  for (const v of shown) {
+    const usdt = v.quote === 'USDT';
+    const stock = !mm.mmLive || mm.mmPx == null || (usdt && !fx) ? null : r.unit === 'HKD' ? mm.mmPx / (usdt ? k : 1) : mm.mmPx;
+    const base = stock ?? d[v.id + 'Ref'];
+    d[v.id + 'Base'] = stock != null ? 'stock' : 'ref';
+    d[v.id + 'Prem'] = bp(d[v.id + 'Mid'], base);
+    d[v.id + 'Gap'] = minus(d[v.id + 'Mid'], base);
+  }
   // The day's return: the average of the reference prices on screen against the stock's last
-  // closing price (the exchange's, so not for a ticker that stands for another stock there).
+  // closing price. Not for a ticker that stands for another stock on the stock market: its quote
+  // says so, and so does a close that is nowhere near the venues' price.
   d.avgRef = refCount && (fx || !converted) ? refSum / refCount : null;
-  d.pc = other ? null : r.dx?.pc ?? null;
-  d.pcd = r.dx?.pcd ?? null;
+  const pc = r.pc ?? null;
+  d.pc = other || (pc != null && venueRef != null && (venueRef / pc > 2.5 || venueRef / pc < 0.4)) ? null : pc;
+  d.pcd = r.pcd ?? null;
   d.day = bp(d.avgRef, d.pc);
   d.dayGap = minus(d.avgRef, d.pc);
-  return Object.assign(d, dx);
+  return Object.assign(d, mm);
 }
 
 const fmtPx = (v) => (v == null ? '—' : v.toFixed(v >= 100 ? 2 : v >= 10 ? 3 : 4));
 
-// The stock exchange's own price. While IEX is open and its bid and ask sit close together, the
-// midpoint; otherwise its last trade (a wide or one-sided quote says little about the price).
-function directPrice(x) {
-  if (!x) return { dxPx: null, dxNote: '', dxLive: false };
-  const open = !!direct?.open;
-  const m = mid(x.bid, x.ask);
-  if (open && m != null && (x.ask - x.bid) / m <= 0.005) return { dxPx: m, dxNote: `${fmtPx(x.bid)} / ${fmtPx(x.ask)}`, dxLive: true };
-  if (x.last != null) return { dxPx: x.last, dxNote: t(open ? 'lastTrade' : 'closedAt', etTime(x.tt)), dxLive: open };
-  return { dxPx: null, dxNote: '', dxLive: false };
+// The stock market quote. A US stock: the price of the session in progress, or of the one before
+// while this one has not traded. A Hong Kong stock: its price there, put into US dollars where its
+// perps are priced in them.
+function quotePrice(x) {
+  if (!x || (x.px == null && x.hkd == null)) return { mmPx: null, mmNote: '', mmLive: false };
+  if (x.src === 'hk') return { mmPx: x.px, mmNote: `HK$${fmtPx(x.hkd)}${x.t ? ' · ' + hkTime(x.t) : ''}`, mmLive: !!x.live };
+  const name = t('sessionShort')[x.src] || x.src;
+  const note = x.live ? t('mmLive', name, etTime(x.t)) : x.src === x.cur ? t('mmWaiting', name) : t('mmEarlier', name);
+  return { mmPx: x.px, mmNote: note, mmLive: !!x.live };
 }
+const hkTime = (ms) => t('hkt', (Date.now() - ms > 20 * 3600e3 ? fmt().hkDayTime : fmt().hkTime)(ms)); // "13:04 HKT"
 function etTime(ms) { // "16:59 ET", with the weekday once it is from an earlier day
   if (!ms) return '';
   return t('et', (Date.now() - ms > 20 * 3600e3 ? fmt().dayTime : fmt().time)(ms));
@@ -836,6 +821,12 @@ function makeRow(sym) {
   const th = document.createElement('th');
   th.scope = 'row';
   th.textContent = sym;
+  const stock = data.get(sym);
+  if (stock?.mkt === 'HK') { // a stock that trades in Hong Kong
+    const mark = document.createElement('span');
+    mark.className = 'mk'; mark.textContent = 'HK'; mark.title = t('hkBadge', stock.code, stock.unit === 'HKD');
+    th.append(mark);
+  }
   tr.append(th);
   const cells = {};
   const plain = (key, cls) => { const td = document.createElement('td'); td.className = cls; tr.append(td); cells[key] = td; };
@@ -858,12 +849,11 @@ function makeRow(sym) {
     cells[key] = twoLine(td); tr.append(td);
   };
   fund('day', 'day');
-  fund('dx', 'gs dx');
+  fund('mm', 'gs mm');
   shown.forEach((v, i) => {
     const c = `v-${v.id}`;
     plain(v.id + 'Ref', `ref gs ${c}${i ? '' : ' first'}`); plain(v.id + 'Mid', c); diff(v.id + 'Prem', c); fund(v.id + 'Fund', c);
   });
-  if (pair.length) { diff('xPerp', 'gs x'); diff('xRef', 'x'); }
   plain('vol', 'gs');
   const v = { tr, cells, d: null };
   view.set(sym, v);
@@ -878,23 +868,21 @@ function renderRow(sym) {
   const c = v.cells;
   setText(c.day.n, fmtDay(d.day)); setText(c.day.sub, d.pc == null ? NBSP : t('closeAt', fmtPx(d.pc)));
   c.day.td.classList.toggle('na', d.day == null);
-  setText(c.dx.n, fmtPx(d.dxPx)); setText(c.dx.sub, d.dxNote || NBSP);
-  c.dx.td.classList.toggle('na', d.dxPx == null);
-  c.dx.td.classList.toggle('stale', d.dxPx != null && !d.dxLive);
+  setText(c.mm.n, fmtPx(d.mmPx)); setText(c.mm.sub, d.mmNote || NBSP);
+  c.mm.td.classList.toggle('na', d.mmPx == null);
+  c.mm.td.classList.toggle('stale', d.mmPx != null && !d.mmLive);
+  v.tr.classList.toggle('off', r.mkt === 'HK' ? !hkTrading : !usTrading); // its stock market is closed: the references are the venues' own
   for (const { id } of shown) {
     const leg = r[id], f = d[id + 'Fund'];
     setText(c[id + 'Ref'], fmtPx(d[id + 'Ref']));
     setText(c[id + 'Mid'], fmtPx(d[id + 'Mid']));
     setDiff(c[id + 'Prem'], d[id + 'Prem'], d[id + 'Gap'], d[id + 'Mid']);
+    c[id + 'Prem'].td.classList.toggle('byref', d[id + 'Base'] === 'ref');
     setText(c[id + 'Fund'].n, fmtYear(f));
     setText(c[id + 'Fund'].sub, f == null ? NBSP : fundSub(leg));
     c[id + 'Ref'].classList.toggle('na', !leg);
     c[id + 'Mid'].classList.toggle('na', !leg);
     c[id + 'Fund'].td.classList.toggle('na', f == null);
-  }
-  if (pair.length) {
-    setDiff(c.xPerp, d.xPerp, d.xPerpGap, d[pair[0] + 'Mid']);
-    setDiff(c.xRef, d.xRef, d.xRefGap, d[pair[0] + 'Ref']);
   }
   setText(c.vol, fmtVol(d.vol));
   if (sym === hoverSym) fillTip();
@@ -956,8 +944,9 @@ function fillTip() {
   const tip = $('tip');
   if (!r || !d) { tip.hidden = true; return; }
   const lines = [];
-  if (r.dx && (r.dx.last != null || r.dx.bid != null || r.dx.ask != null)) {
-    lines.push([t('tipIex'), t('tipIexLine', fmtPx(r.dx.bid), fmtPx(r.dx.ask), fmtPx(r.dx.last), r.dx.tt ? etTime(r.dx.tt) : '')]);
+  if (r.mm && (r.mm.px != null || r.mm.hkd != null)) {
+    lines.push([t('quote'), r.mm.src === 'hk' ? t('tipMmHk', fmtPx(r.mm.hkd), r.mm.rate ? fmtPx(r.mm.px) : '', r.mm.rate)
+      : t('tipMmLine', fmtPx(r.mm.last), fmtPx(r.mm.pre), fmtPx(r.mm.post), fmtPx(r.mm.night))]);
   }
   if (d.day != null) lines.push([t('tipDay'), t('tipDayLine', fmtPx(d.avgRef), fmtPx(d.pc), d.pcd ? fmt().date(d.pcd) : '', fmtGap(d.dayGap, d.avgRef), fmtDay(d.day))]);
   const listed = shown.filter((v) => r[v.id]);
@@ -971,12 +960,7 @@ function fillTip() {
     }
   }
   const gap = (v, dollars, px) => `${fmtGap(dollars, px)} · ${fmtPct(v)}`;
-  for (const v of listed) lines.push([t('tipPrem', v.short), gap(d[v.id + 'Prem'], d[v.id + 'Gap'], d[v.id + 'Mid'])]);
-  if (pair.length && r[pair[0]] && r[pair[1]]) {
-    const [a, b] = pair, names = `${venue(a).short} − ${venue(b).short}`;
-    lines.push([t('tipXPerp', names), gap(d.xPerp, d.xPerpGap, d[a + 'Mid'])]);
-    lines.push([t('tipXRef', names), gap(d.xRef, d.xRefGap, d[a + 'Ref'])]);
-  }
+  for (const v of listed) lines.push([t(d[v.id + 'Base'] === 'stock' ? 'tipPremStock' : 'tipPrem', v.short), gap(d[v.id + 'Prem'], d[v.id + 'Gap'], d[v.id + 'Mid'])]);
   for (const v of listed) {
     const leg = r[v.id], year = d[v.id + 'Fund'];
     if (year == null) continue;
@@ -1033,7 +1017,7 @@ function setNotice(kind, icon, make) {
   }));
 }
 
-/** One line per venue on screen in the Feeds tile, above the stock exchange's line. */
+/** One line per venue on screen in the Feeds tile, above the stock market quote's line. */
 function buildFeedLines() {
   const box = $('feeds');
   for (const old of box.querySelectorAll('.feed[data-v]')) old.remove();
@@ -1055,7 +1039,7 @@ function showStatus(m) {
   // Worked out when it is drawn, so that a notice drawn again in the other language comes out in it.
   const nextText = () => (s.next ? t('next', sessionName(s.next.code), fmt().dayTime(s.next.at), untilText(s.next.at - m.t)) : '');
   setText($('s-label'), sessionName(s.code) + (s.early ? t('early') : ''));
-  setText($('s-detail'), t('sDetail', fmt().dayTimeSec(m.t), nextText()));
+  setText($('s-detail'), t('sDetail', fmt().dayTimeSec(m.t), nextText()) + (m.hk ? '\n' + t(m.hk.open ? 'hkTrading' : 'hkClosed') : ''));
   $('s-dot').className = 'dot ' + (s.code === 'regular' ? 'good' : s.code === 'closed' ? 'warn' : '');
   document.body.classList.toggle('derived', !s.stockTrading);
   for (const w of document.querySelectorAll('.ref-word')) setText(w, t(s.stockTrading ? 'refStock' : 'refVenue'));
@@ -1071,23 +1055,25 @@ function showStatus(m) {
     setText(line.lastChild, text);
     line.lastChild.title = st?.error || (st?.n != null && st.up ? t('lists', st.n) : ''); // on the state, so the line still reads as the venue's name
   }
-  // A venue whose feed is down: dim its columns, and the comparison if it is part of it.
-  const dim = down.map((id) => `.v-${id}`).concat(pair.some((id) => down.includes(id)) ? ['.x'] : []).join(', ');
+  // The stock market quotes, when there is a source of them.
+  const mm = m.mm;
+  document.body.classList.toggle('has-mm-feed', !!mm);
+  document.body.classList.toggle('has-mm', !!mm?.ever); // the column, once the gateway has answered
+  if (mm) {
+    const [dot, text] = mm.up ? (mm.n || mm.hk ? ['good', t('live')] : ['', '…']) : mm.ever ? ['crit', t('down')] : ['', t('off')];
+    $('f-mm-dot').className = 'dot ' + dot;
+    setText($('f-mm'), text);
+    $('f-mm').title = mm.up ? t('mmLists', mm.n, mm.hk) : t('mmOff', mm.error || '');
+  }
+  // A venue whose feed is down: dim its columns. The same for the stock market quote's column.
+  const dim = down.map((id) => `.v-${id}`).concat(mm?.ever && !mm.up ? ['td.mm'] : []).join(', ');
   setText($('dim'), dim && `${dim} { opacity: 0.35; }`);
   const fxUp = !!m.feeds.fx?.up && m.fx != null;
   $('f-fx-dot').className = 'dot ' + (fxUp ? 'good' : 'crit');
   setText($('fx'), m.fx == null ? '—' : m.fx.toFixed(5));
 
-  // Direct exchange quotes: off until the server has an API key for them.
-  const dx = m.direct || { enabled: false };
-  const [dxDot, dxText] = !dx.enabled ? ['', BROWSER_MODE ? '' : t('noKey')] // hosted: the "add key" button says it
-    : dx.error ? ['crit', t('error')]
-    : !dx.ok ? ['', '…']
-    : dx.open ? ['good', t('live')] : ['', t('closed')];
-  $('f-dx-dot').className = 'dot ' + dxDot;
-  setText($('f-dx'), dxText);
-  $('f-dx').title = dx.enabled ? dx.error || '' : t(BROWSER_MODE ? 'dxHintHosted' : 'dxHintLocal');
-  document.body.classList.toggle('has-direct', dx.enabled);
+  // The day return's column: only with the stocks' last closing prices.
+  document.body.classList.toggle('has-close', !!m.close?.enabled);
 
   const refs = () => shown.map((v) => t('refOf', v.name, refLong(v))).join(t('comma'));
   if (m.error && !data.size) {
@@ -1112,12 +1098,13 @@ function onMessage(m, isSnapshot) {
   if (m.venueList && m.venueList.length !== venueList.length) initVenues(m.venueList); // the full list of venues
   const fxChanged = m.fx !== fx;
   fx = m.fx;
-  const directChanged = !!m.direct?.open !== !!direct?.open; // IEX opening or closing changes every row's price
-  direct = m.direct || null;
+  const us = !!m.session?.stockTrading, hkNow = !!m.hk?.open;
+  const hoursChanged = us !== usTrading || hkNow !== hkTrading; // a market opened or closed: its rows' marks change
+  usTrading = us; hkTrading = hkNow;
   if (isSnapshot) data.clear();
   let added = false;
   for (const r of m.rows) { added ||= !view.has(r.s); data.set(r.s, r); }
-  if (isSnapshot || fxChanged || directChanged) renderAll();
+  if (isSnapshot || fxChanged || hoursChanged) renderAll();
   else for (const r of m.rows) renderRow(r.s);
   if (isSnapshot || added) order();
   showStatus(m);
@@ -1160,25 +1147,18 @@ function connect(i) {
 
 // ---- hosted version: the feeds run in this page ----------------------------------------------
 
-const KEY_STORE = 'perps.alpaca'; // the reader's own Alpaca key, kept in this browser only
-function savedKey() {
-  try { const k = JSON.parse(localStorage.getItem(KEY_STORE)); return k?.key && k?.secret ? k : null; } catch { return null; }
-}
-
 async function runInBrowser() {
   setNotice('', 'i', () => [t('nConnecting')]);
-  let engine, siteQuotes = false;
+  let engine, folder;
   try {
     // Next to this page, whether its address ends in "/perps/", "/perps" or a file name.
     const path = location.pathname;
-    const folder = path.endsWith('/') ? path : /\.[a-z0-9]+$/i.test(path) ? path.replace(/[^/]*$/, '') : path + '/';
+    folder = path.endsWith('/') ? path : /\.[a-z0-9]+$/i.test(path) ? path.replace(/[^/]*$/, '') : path + '/';
     const { startEngine, VENUES } = await import(folder + 'engine.mjs');
     if (VENUES) initVenues(VENUES); // the reader's saved choice decides which venues to connect
-    // Stock exchange quotes: from the site's own function if it has a key, else from a key typed
-    // into this browser.
-    siteQuotes = await siteHasQuotes(folder + 'api/stock');
+    // The stocks' last closing prices: from the site's own function, if it has a key for them.
     engine = startEngine({
-      alpaca: siteQuotes ? { url: folder + 'api/stock' } : savedKey(),
+      alpaca: (await siteHasCloses(folder + 'api/stock')) ? { url: folder + 'api/stock' } : null,
       venues: shown.filter((v) => v.optional).map((v) => v.id),
       onSnapshot: () => { if (!document.hidden) onMessage(engine.snapshot(), true); },
     });
@@ -1191,44 +1171,54 @@ async function runInBrowser() {
   // A hidden tab keeps its connections but skips the drawing; it redraws in full when shown again.
   setInterval(() => { if (!document.hidden) onMessage(engine.tick(), false); }, 200);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) onMessage(engine.snapshot(), true); });
-  if (!siteQuotes) setupKeyDialog(engine);
+  readQuotes(engine, folder + 'api/quotes');
 }
 
-/** True when this site answers /api/stock with real quotes (its server-side function holds a key). */
-async function siteHasQuotes(url) {
+/** True when this site answers /api/stock with closing prices (its server-side function holds a key). */
+async function siteHasCloses(url) {
   try {
-    const res = await fetch(url + '?symbols=SPY', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
-    return res.ok && !!(await res.json()).SPY; // a static host answers with a web page instead
+    const res = await fetch(url + '?bars=day&symbols=SPY', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    return res.ok && !!(await res.json()).bars; // a static host answers with a web page instead
   } catch {
     return false;
   }
 }
 
-function setupKeyDialog(engine) {
-  const dialog = $('key-dialog'), button = $('key-btn');
-  const refresh = refreshKeyButton = () => { button.textContent = t(savedKey() ? 'key' : 'addKey'); $('key-remove').hidden = !savedKey(); };
-  button.hidden = false;
-  refresh();
-  button.addEventListener('click', () => {
-    $('key-id').value = savedKey()?.key || '';
-    $('key-secret').value = '';
-    $('key-secret').placeholder = savedKey() ? t('keySaved') : '';
-    dialog.showModal();
-  });
-  $('key-cancel').addEventListener('click', () => dialog.close());
-  $('key-remove').addEventListener('click', () => {
-    localStorage.removeItem(KEY_STORE);
-    engine.setAlpacaKey(null);
-    refresh(); dialog.close();
-  });
-  $('key-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const key = $('key-id').value.trim(), secret = $('key-secret').value.trim() || savedKey()?.secret || '';
-    if (!key || !secret) return;
-    try { localStorage.setItem(KEY_STORE, JSON.stringify({ key, secret })); } catch { /* private window: the key lasts until the tab closes */ }
-    engine.setAlpacaKey({ key, secret });
-    refresh(); dialog.close();
-  });
+// The stock market quotes: asked for every two seconds at the site's own function, which is
+// handed them by the computer that has their source. Until that has happened once there is no
+// sign of them on the page; from then on the column stays, dimmed while no new ones arrive.
+function readQuotes(engine, url) {
+  const QUIET_MS = 30000;        // quotes handed in longer ago than this no longer count as live
+  const last = new Map();        // ticker -> the quote last handed to the engine, as text
+  let state = null, handedIn = 0, misses = 0;
+  const status = () => ({ ...state, ever: true, up: !!state.up && Date.now() - handedIn < QUIET_MS });
+  async function ask() {
+    let wait = 2000;
+    if (!document.hidden) {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        if (!body.source) throw new Error('no source'); // nothing was ever handed in
+        for (const [ticker, quote] of Object.entries(body.quotes || {})) {
+          const text = JSON.stringify(quote);
+          if (last.get(ticker) !== text && engine.setQuote(ticker, quote)) last.set(ticker, text); // not taken while the list of markets is still loading
+        }
+        for (const ticker of last.keys()) { // a ticker that no longer has a quote
+          if (!(ticker in body.quotes)) { last.delete(ticker); engine.setQuote(ticker, null); }
+        }
+        const first = !state;
+        state = body.source;
+        handedIn = Date.now() - body.age; // by the site's clock, so this reader's own clock does not matter
+        misses = 0;
+        if (first) engine.attachQuotes(status);
+      } catch {
+        wait = ++misses < 5 ? 4000 : state ? 15000 : 60000; // nothing there: ask less often
+      }
+    }
+    setTimeout(ask, wait);
+  }
+  ask();
 }
 
 // ---- sharing ---------------------------------------------------------------------------------

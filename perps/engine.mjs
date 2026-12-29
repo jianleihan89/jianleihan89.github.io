@@ -13,10 +13,9 @@
 //                best bid/ask per symbol (bookTicker); reference = index price and the funding
 //                rate (markPrice stream); funding interval per symbol (fundingInfo)
 //   USDC/USDT    Binance spot, to put both venues in the same currency
-//   IEX          optional: a US stock exchange's own top of book and last trade, relayed by
-//                Alpaca's free market-data plan. Needs an Alpaca API key; without one this part
-//                stays off and the page hides the column.
-//
+//   Last close   optional: each US stock's last official closing price, for the day's return,
+//                from Alpaca's free market-data plan. Needs an Alpaca API key; without one this
+//                part stays off and the page hides the column.
 //
 // Optional venues, connected only when the page asks for them (setVenues):
 //   OKX          stock perps (instCategory 3), USDT: tickers, index-tickers and funding-rate channels
@@ -25,10 +24,17 @@
 //   Aster        stock perps (underlyingSubType STOCK), USDT: Binance's futures protocol
 // They add columns for tickers already on the page; a stock only they list is not added.
 //
-// Apart from the optional IEX column the "stock" price is each venue's own reference price.
+// Hong Kong stocks are on the page too (Binance tags them HK_EQUITY; Hyperliquid and Bybit list
+// some of the same ones). Each row says which market its stock trades on.
+//
+// The "stock" price in each venue's columns is that venue's own reference price.
 // session.mjs tells the page when the stock market is actually trading.
+//
+// Real stock market quotes are not fetched here. Whoever has a source of them hands them in
+// (attachQuotes): server.mjs does on its computer, and the hosted page passes on what it reads
+// from that server.
 
-import { marketSession, iexOpen, lastClose } from './session.mjs';
+import { marketSession, lastClose, hkOpen } from './session.mjs';
 
 const HL_DEX = 'xyz';
 const HL_INFO = 'https://api.hyperliquid.xyz/info';
@@ -46,8 +52,6 @@ const LIGHTER_WS = 'wss://mainnet.zklighter.elliot.ai/stream';
 const ASTER_REST = 'https://fapi.asterdex.com';
 const ASTER_WS = 'wss://fstream.asterdex.com/ws';
 const ALPACA_DATA = 'https://data.alpaca.markets';
-const DIRECT_POLL_MS = 2000;        // 3 requests a round: about 90 a minute of the free plan's 200
-const DIRECT_IDLE_POLL_MS = 60000;  // while IEX is closed its quotes do not change
 const CLOSE_WATCH_MS = 30000;       // how often to check which session closed last
 const CLOSE_POLL_MS = 10 * 60e3;    // how often to read the closing prices again
 const CLOSE_SETTLE_MS = 20 * 60e3;  // a session's closing price is in Alpaca's free history 15 minutes after the close
@@ -63,6 +67,20 @@ const HL_ONLY_US = ['CVX', 'ICE', 'TLT', 'KRE', 'MAGS', 'WULF'];
 // what Hyperliquid and the stock exchange use. Found by matching prices; SNXX, LRCX and BX are
 // real tickers and stay as they are.
 const BN_RENAMED = { STXX: 'STX', BBX: 'BB', QNTX: 'QNT', USDEX: 'USDE' };
+
+// Hong Kong stocks. The venues name them after the company; the stock exchange knows
+// them by a five-digit code. Each pairing was checked against the stock's price in Hong Kong.
+// Binance also lists a few under the code itself (HK0700): those contracts are priced in Hong
+// Kong dollars, the named ones in US dollars. A name missing here still gets its row, without a code.
+const HK_CODES = {
+  TENCENT: '00700', XIAOMI: '01810', MEITUAN: '03690', KUAISHOU: '01024', BYD: '01211', POPMART: '09992', JD: '09618',
+  MINIMAX: '00100', ZHIPU: '02513', GIGADEV: '03986', ZHONGJI: '03308', CSOPSKHYNIX2L: '07709', CSOPSAMSUNG2L: '07747',
+  SHEIN: '00625', LENOVO: '00992', SMIC: '00981',
+};
+// Hyperliquid's contract of this name follows another listing of the company (its price sits 6% above
+// the Hong Kong share's), so it is kept out of the Hong Kong stock's row.
+const HL_OTHER_LISTING = ['GIGADEV'];
+const HKD_PER_USD = [7.7, 7.9]; // the Hong Kong dollar is held between 7.75 and 7.85; a rate outside this is a mistake
 
 /**
  * The venues, in the order the page shows them. short = its name in tight places, quote = the currency its prices are in, ref = what
@@ -86,8 +104,7 @@ const OTHER_ASSET = 0.25;
 const num = (v) => (v == null ? null : Number(v));
 const px = (v) => { const n = v == null || v === '' ? NaN : Number(v); return n > 0 ? n : null; }; // a price, or null for none
 const alpacaSymbol = (ticker) => ({ BRKB: 'BRK.B' })[ticker] || ticker;
-const isoMs = (t) => (t ? Date.parse(t.replace(/(\.\d{3})\d+/, '$1')) : null); // times arrive with nanoseconds
-const emptyDirect = () => ({ bid: null, ask: null, qt: null, last: null, tt: null, pc: null, pcd: null });
+const noClose = () => ({ pc: null, pcd: null });
 
 async function getJson(url, body) {
   const host = new URL(url).host;
@@ -106,24 +123,28 @@ async function getJson(url, body) {
 
 /**
  * Start the feeds. Options:
- *   alpaca      where direct stock quotes come from: { key, secret } to ask Alpaca itself,
+ *   alpaca      where the last closing prices come from: { key, secret } to ask Alpaca itself,
  *               { url } to ask the website's own function (it holds the key), or null for none
  *   alpacaUrl   override of Alpaca's data host (tests only)
  *   venues      optional venues to start with: a list of ids from VENUES, or 'all'
  *   log         function for progress lines
- *   onSnapshot  called when every row should be sent again (the list of markets changed, or
- *               direct quotes were switched on or off)
- * Returns { snapshot(), tick(), setAlpacaKey(), setVenues() }.
+ *   onSnapshot  called when every row should be sent again (the list of markets changed, or a
+ *               source of stock quotes was attached)
+ * Returns { snapshot(), tick(), setVenues() } and, for a source of stock market quotes (see
+ * there), { attachQuotes(), setQuote(), quotes(), usByVolume(), hkStocks(), hkdRate() }.
  */
 export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [], log = () => {}, onSnapshot = () => {} } = {}) {
   /**
-   * ticker -> { s, hl: null | {coin,bid,ask,t,ref,vol,fund}, bn: null | {sym,bid,ask,t,ref,vol,fund,fundH,fundNext}, dx }
+   * ticker -> { s, hl: null | {coin,bid,ask,t,ref,vol,fund}, bn: null | {sym,bid,ask,t,ref,vol,fund,fundH,fundNext}, cl, mm }
    * plus, for each optional venue that is running and lists the ticker, a leg shaped like bn's
    * under the venue's id.
    * fund = funding rate per interval as a fraction (Hyperliquid: per hour; Binance: per fundH hours),
    * fundNext = time of Binance's next funding payment.
-   * dx = {bid,ask,qt,last,tt,pc,pcd}: the IEX quote and last trade with their times, and the
-   * stock's last closing price with its day (all null unless direct quotes are switched on).
+   * cl = {pc,pcd}: the stock's last closing price and its day (null without an Alpaca key, and
+   * for a Hong Kong stock).
+   * mkt = 'US' or 'HK': where the stock trades. A Hong Kong stock also has code (its five-digit
+   * stock code, when known) and unit: the currency its perps are priced in, 'USD' or 'HKD'.
+   * mm = the stock market quote handed in for the stock (see attachQuotes), or null.
    */
   const rows = new Map();
   const byHlCoin = new Map();
@@ -134,10 +155,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   let universeSig = '';
   let universeError = null;
 
-  const usable = (a) => (a?.url || (a?.key && a?.secret) ? a : null);
-  let key = usable(alpaca);
-  const direct = { enabled: !!key, ok: false, error: null };
-  let directRun = 0; // goes up whenever the key changes, which stops the polling loop of the old key
+  const key = alpaca?.url || (alpaca?.key && alpaca?.secret) ? alpaca : null;
+  const close = { enabled: !!key, ok: false, error: null }; // the last closing prices
   const noSymbol = new Set(); // tickers Alpaca does not recognise
 
   function set(row, venue, field, value) {
@@ -166,9 +185,15 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     ]);
 
     const bn = new Map(); // ticker -> symbol
+    const hkStock = new Map(); // ticker of a Hong Kong stock -> { code, unit }
     for (const s of bnInfo.symbols) {
-      if (s.status === 'TRADING' && s.contractType === 'TRADIFI_PERPETUAL' && s.underlyingType === 'EQUITY' && s.quoteAsset === 'USDT') {
+      if (s.status !== 'TRADING' || s.contractType !== 'TRADIFI_PERPETUAL' || s.quoteAsset !== 'USDT') continue;
+      if (s.underlyingType === 'EQUITY') {
         bn.set(BN_RENAMED[s.baseAsset] || s.baseAsset, s.symbol);
+      } else if (s.underlyingType === 'HK_EQUITY') {
+        const byCode = /^HK(\d{4})$/.exec(s.baseAsset); // listed under its stock code: priced in Hong Kong dollars
+        bn.set(s.baseAsset, s.symbol);
+        hkStock.set(s.baseAsset, { code: byCode ? '0' + byCode[1] : HK_CODES[s.baseAsset] || null, unit: byCode ? 'HKD' : 'USD' });
       }
     }
     const category = new Map(hlCats);
@@ -178,29 +203,34 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       const ticker = u.name.slice(HL_DEX.length + 1);
       const cat = category.get(u.name);
       if (cat && cat !== 'stocks') continue; // commodities, fx, indices that happen to share a ticker
-      if (bn.has(ticker) || HL_ONLY_US.includes(ticker)) hl.set(ticker, u.name);
+      if (HL_OTHER_LISTING.includes(ticker)) continue;
+      const hkName = hkStock.has(ticker) || Object.hasOwn(HK_CODES, ticker);
+      if (bn.has(ticker) || HL_ONLY_US.includes(ticker) || hkName) hl.set(ticker, u.name);
+      if (hkName && !hkStock.has(ticker)) hkStock.set(ticker, { code: HK_CODES[ticker], unit: 'USD' }); // only Hyperliquid lists it
     }
 
     const tickers = [...new Set([...bn.keys(), ...hl.keys()])].sort();
-    const sig = tickers.map((t) => `${t}:${hl.get(t) || ''}:${bn.get(t) || ''}`).join(',');
+    const sig = tickers.map((t) => `${t}:${hl.get(t) || ''}:${bn.get(t) || ''}:${hkStock.get(t)?.code || ''}`).join(',');
     if (sig === universeSig) return false;
     universeSig = sig;
 
     const old = new Map(rows);
     rows.clear(); byHlCoin.clear(); byBnSym.clear();
     for (const t of tickers) {
-      const prev = old.get(t);
+      const prev = old.get(t), hk = hkStock.get(t);
       const row = {
         s: t,
+        mkt: hk ? 'HK' : 'US', code: hk?.code || null, unit: hk?.unit || 'USD',
         hl: hl.has(t) ? { bid: null, ask: null, ref: null, vol: null, fund: null, ...prev?.hl, coin: hl.get(t) } : null,
         bn: bn.has(t) ? { bid: null, ask: null, ref: null, vol: null, fund: null, fundH: 8, fundNext: null, ...prev?.bn, sym: bn.get(t) } : null,
-        dx: prev?.dx ?? emptyDirect(),
+        cl: prev?.cl ?? noClose(),
+        mm: prev?.mm ?? null,
       };
       rows.set(t, row);
       if (row.hl) byHlCoin.set(row.hl.coin, row);
       if (row.bn) byBnSym.set(row.bn.sym, row);
     }
-    log(`universe: ${rows.size} tickers — ${byHlCoin.size} on Hyperliquid, ${byBnSym.size} on Binance, ${[...rows.values()].filter((r) => r.hl && r.bn).length} on both`);
+    log(`universe: ${rows.size} tickers (${hkStock.size} of them Hong Kong stocks) — ${byHlCoin.size} on Hyperliquid, ${byBnSym.size} on Binance, ${[...rows.values()].filter((r) => r.hl && r.bn).length} on both`);
     return true;
   }
 
@@ -496,13 +526,16 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   function bybit() {
     return runVenue('bybit', async () => {
       const legs = new Map();
+      // Bybit gives a Hong Kong stock's code, which says which of our rows it is (the ones priced in US dollars, as Bybit's are).
+      const hkByCode = new Map([...rows.values()].filter((r) => r.mkt === 'HK' && r.code && r.unit === 'USD').map((r) => [r.code, r.s]));
       let cursor = '';
       do {
         const page = (await getJson(`${BYBIT_REST}/v5/market/instruments-info?category=linear&limit=1000${cursor && `&cursor=${encodeURIComponent(cursor)}`}`)).result;
         for (const i of page.list) {
-          if (i.symbolType === 'stock' && i.marketRegion === 'US' && i.status === 'Trading' && i.quoteCoin === 'USDT' && i.underlyingTicker) {
-            legs.set(i.underlyingTicker.replace('.', ''), { sym: i.symbol, fundH: i.fundingInterval ? i.fundingInterval / 60 : 8 }); // BRK.B is BRKB here
-          }
+          if (i.symbolType !== 'stock' || i.status !== 'Trading' || i.quoteCoin !== 'USDT' || !i.underlyingTicker) continue;
+          const leg = { sym: i.symbol, fundH: i.fundingInterval ? i.fundingInterval / 60 : 8 };
+          if (i.marketRegion === 'US') legs.set(i.underlyingTicker.replace('.', ''), leg); // BRK.B is BRKB here
+          else if (i.marketRegion === 'HK' && hkByCode.has(i.underlyingTicker)) legs.set(hkByCode.get(i.underlyingTicker), leg);
         }
         cursor = page.nextPageCursor || '';
       } while (cursor);
@@ -639,17 +672,20 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     for (const id of Object.keys(running)) { running[id].stop(); running[id] = ADAPTERS[id](); }
   }
 
-  // ---- direct stock quotes (optional) ---------------------------------------------------------
+  // ---- the last close (optional) ----------------------------------------------------------------
+
+  // Each US stock's official closing price for the regular session that finished last, for the
+  // day's return. From Alpaca's daily history (all US exchanges, adjusted for splits; the free plan
+  // gives it once it is 15 minutes old). So a session counts as finished CLOSE_SETTLE_MS after its
+  // close; until then the close before it stands.
 
   /** One request for stock data: to the site's own function ({ url }) or to Alpaca with the key. */
   async function askStocks(siteQuery, alpacaPath) {
-    const from = key;
-    if (!from) throw new Error('direct quotes are off');
-    const who = from.url ? 'The site\u2019s quote service' : 'Alpaca';
+    const who = key.url ? 'The site\u2019s stock data service' : 'Alpaca';
     let res;
     try {
-      res = await fetch(from.url ? `${from.url}?${siteQuery}` : `${alpacaUrl}/v2/stocks/${alpacaPath}`, {
-        headers: from.url ? {} : { 'APCA-API-KEY-ID': from.key, 'APCA-API-SECRET-KEY': from.secret },
+      res = await fetch(key.url ? `${key.url}?${siteQuery}` : `${alpacaUrl}/v2/stocks/${alpacaPath}`, {
+        headers: key.url ? {} : { 'APCA-API-KEY-ID': key.key, 'APCA-API-SECRET-KEY': key.secret },
         cache: 'no-store',
         signal: AbortSignal.timeout(10000),
       });
@@ -661,81 +697,16 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   }
 
   const symbolList = (tickers) => encodeURIComponent(tickers.map(alpacaSymbol).join(','));
-  const alpacaSnapshots = (tickers) => askStocks(`symbols=${symbolList(tickers)}`, `snapshots?feed=iex&symbols=${symbolList(tickers)}`);
+  const usTickers = () => [...rows.values()].filter((r) => r.mkt === 'US' && !noSymbol.has(r.s)).map((r) => r.s); // Alpaca has US stocks only
 
-  /** Fetch one batch. A 400 means some symbol in it is unknown: halve the batch until it is found. */
-  async function loadDirect(tickers, run) {
-    let snaps;
-    try {
-      snaps = await alpacaSnapshots(tickers);
-    } catch (e) {
-      if (e.status !== 400) throw e;
-      if (tickers.length === 1) {
-        noSymbol.add(tickers[0]);
-        log(`direct quotes: Alpaca has no symbol for ${tickers[0]}, leaving it out`);
-        return;
-      }
-      const half = tickers.length >> 1;
-      await loadDirect(tickers.slice(0, half), run);
-      await loadDirect(tickers.slice(half), run);
-      return;
-    }
-    if (run !== directRun) return; // the key changed while this was on its way
-    for (const ticker of tickers) {
-      const row = rows.get(ticker), snap = snaps[alpacaSymbol(ticker)];
-      if (!row || !snap) continue;
-      const q = snap.latestQuote, t = snap.latestTrade;
-      set(row, 'dx', 'bid', q?.bp > 0 ? q.bp : null); // 0 means nobody is bidding
-      set(row, 'dx', 'ask', q?.ap > 0 ? q.ap : null);
-      set(row, 'dx', 'qt', isoMs(q?.t));
-      set(row, 'dx', 'last', t?.p ?? null);
-      set(row, 'dx', 'tt', isoMs(t?.t));
-    }
-  }
-
-  async function pollDirect(run) {
-    if (run !== directRun) return;
-    let delay = iexOpen() ? DIRECT_POLL_MS : DIRECT_IDLE_POLL_MS;
-    try {
-      const tickers = [...rows.keys()].filter((t) => !noSymbol.has(t));
-      const batch = key?.url ? 300 : 100; // the site's function takes the whole list in one request
-      for (let i = 0; i < tickers.length; i += batch) await loadDirect(tickers.slice(i, i + batch), run);
-      if (run !== directRun) return;
-      if (tickers.length && !direct.ok) log('direct quotes: IEX via Alpaca is answering');
-      if (!tickers.length) delay = DIRECT_POLL_MS; // the list of markets is still loading
-      direct.ok = tickers.length > 0;
-      direct.error = null;
-    } catch (e) {
-      if (run !== directRun) return;
-      const denied = e.status === 401 || e.status === 403;
-      const message = denied ? `Alpaca rejected the API key (HTTP ${e.status})`
-        : e.status === 429 ? 'Alpaca rate limit reached'
-        : e.status === 503 && key?.url ? 'Stock quotes are not set up on this site' : e.message;
-      if (message !== direct.error) log('direct quotes:', message);
-      direct.ok = false;
-      direct.error = message;
-      delay = denied ? 5 * 60e3 : 30e3;
-    }
-    setTimeout(() => pollDirect(run), delay);
-  }
-
-  // ---- the last close (comes with the direct quotes) ------------------------------------------
-
-  // Each stock's official closing price for the regular session that finished last, from Alpaca's
-  // daily history (all US exchanges, adjusted for splits; the free plan gives it once it is 15
-  // minutes old). So a session counts as finished CLOSE_SETTLE_MS after its close; until then the
-  // close before it stands.
   const closes = new Map(); // ticker -> [{ d: '2026-12-21', c: 141.44 }, ...], oldest first
   let closeDay = null;      // the day whose close is wanted now
   let closesDue = 0;        // when to read the history again
-  let closesError = null;
 
-  async function loadCloses(run) {
-    const tickers = [...rows.keys()].filter((t) => !noSymbol.has(t));
-    const start = new Date(Date.now() - CLOSE_LOOKBACK_MS).toISOString().slice(0, 10);
-    const got = {};
-    for (let i = 0; i < tickers.length; i += 300) {
-      const symbols = symbolList(tickers.slice(i, i + 300));
+  /** The daily history of one batch. A 400 means some symbol in it is unknown: halve the batch until it is found. */
+  async function dailyBars(tickers, start, got) {
+    const symbols = symbolList(tickers);
+    try {
       for (let page = '', n = 0; n < 5; n++) { // one page holds them all; more only if Alpaca cuts the answer
         const body = await askStocks(`bars=day&symbols=${symbols}`,
           `bars?timeframe=1Day&feed=sip&adjustment=split&limit=10000&start=${start}&symbols=${symbols}${page && `&page_token=${encodeURIComponent(page)}`}`);
@@ -745,51 +716,103 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
         page = body.next_page_token || '';
         if (!page) break;
       }
+    } catch (e) {
+      if (e.status !== 400) throw e;
+      if (tickers.length === 1) {
+        noSymbol.add(tickers[0]);
+        log(`last close: Alpaca has no symbol for ${tickers[0]}, leaving it out`);
+        return;
+      }
+      const half = tickers.length >> 1;
+      await dailyBars(tickers.slice(0, half), start, got);
+      await dailyBars(tickers.slice(half), start, got);
     }
-    if (run !== directRun) return;
+  }
+
+  async function loadCloses() {
+    const tickers = usTickers();
+    const start = new Date(Date.now() - CLOSE_LOOKBACK_MS).toISOString().slice(0, 10);
+    const got = {};
+    for (let i = 0; i < tickers.length; i += 300) await dailyBars(tickers.slice(i, i + 300), start, got);
     closes.clear();
     for (const t of tickers) { const bars = got[alpacaSymbol(t)]; if (bars?.length) closes.set(t, bars); }
   }
 
   /** Every half minute: which session closed last, a fresh look at the history when due, and each row's close. */
-  async function watchCloses(run) {
-    if (run !== directRun) return;
+  async function watchCloses() {
     const now = Date.now();
     const day = lastClose(now - CLOSE_SETTLE_MS)?.day ?? null;
     if (day !== closeDay) { closeDay = day; closesDue = 0; } // a session has just finished: its price is new
     if (now >= closesDue && rows.size) {
       try {
-        await loadCloses(run);
-        if (run !== directRun) return;
+        await loadCloses();
         const have = [...closes.values()].some((bars) => bars.at(-1).d >= closeDay);
         closesDue = now + (have ? CLOSE_POLL_MS : 60e3); // until that day's price is there, look every minute
-        if (closesError || !have) log(have ? 'last close: answering again' : `last close: no price for ${closeDay} yet`);
-        closesError = null;
+        if (!close.ok || !have) log(have ? 'last close: Alpaca is answering' : `last close: no price for ${closeDay} yet`);
+        close.ok = true;
+        close.error = null;
       } catch (e) {
-        if (run !== directRun) return;
-        closesDue = now + 60e3;
-        if (e.message !== closesError) log('last close:', e.message);
-        closesError = e.message;
+        const denied = e.status === 401 || e.status === 403;
+        const message = denied ? `Alpaca rejected the API key (HTTP ${e.status})`
+          : e.status === 429 ? 'Alpaca rate limit reached'
+          : e.status === 503 && key.url ? 'Closing prices are not set up on this site' : e.message;
+        closesDue = now + (denied ? 5 * 60e3 : 60e3);
+        if (message !== close.error) log('last close:', message);
+        close.ok = false;
+        close.error = message;
       }
     }
     for (const row of rows.values()) {
       const bar = closes.get(row.s)?.findLast((b) => b.d <= closeDay);
-      set(row, 'dx', 'pc', bar?.c ?? null);
-      set(row, 'dx', 'pcd', bar?.d ?? null);
+      set(row, 'cl', 'pc', bar?.c ?? null);
+      set(row, 'cl', 'pcd', bar?.d ?? null);
     }
-    setTimeout(() => watchCloses(run), rows.size ? CLOSE_WATCH_MS : DIRECT_POLL_MS);
+    setTimeout(watchCloses, rows.size ? CLOSE_WATCH_MS : 2000);
   }
 
-  /** Switch direct quotes on with { key, secret } or { url }, or off with null. */
-  function setAlpacaKey(next) {
-    key = usable(next);
-    directRun++;
-    direct.enabled = !!key; direct.ok = false; direct.error = null;
-    noSymbol.clear();
-    closes.clear(); closeDay = null; closesDue = 0; closesError = null;
-    for (const row of rows.values()) row.dx = emptyDirect();
-    if (key) { pollDirect(directRun); watchCloses(directRun); }
-    onSnapshot();
+  // ---- stock market quotes (optional, on this computer only) ------------------------------------
+
+  // Real quotes for the stocks themselves, handed in by whoever has a source of them: the local
+  // server reads a gateway on its computer, the hosted page reads them from that server. The
+  // source is told which tickers matter most, hands in one quote per ticker (kept as row.mm and
+  // passed on as it is), and reports its own state.
+  let quoteSource = null; // () => { up, ever, n, hk, error, hkOpen } once a source is attached
+
+  function attachQuotes(statusFn) { quoteSource = statusFn; onSnapshot(); }
+
+  /** Hand in one ticker's quote. False when the ticker is not on the page (yet). */
+  function setQuote(ticker, quote) {
+    const row = rows.get(ticker);
+    if (!row) return false;
+    row.mm = quote;
+    dirty.add(ticker);
+    return true;
+  }
+
+  /** Every quote there is: { ticker: quote }. */
+  const quotes = () => Object.fromEntries([...rows.values()].filter((r) => r.mm).map((r) => [r.s, r.mm]));
+
+  /** US tickers, the most traded first: by the day's volume on Binance and Hyperliquid, the two venues the page starts with. */
+  const usByVolume = () => [...rows.values()].filter((r) => r.mkt === 'US' && (r.bn?.vol || r.hl?.vol))
+    .sort((a, b) => (b.bn?.vol || 0) + (b.hl?.vol || 0) - (a.bn?.vol || 0) - (a.hl?.vol || 0)).map((r) => r.s);
+
+  /** The Hong Kong stocks whose stock code is known, with the currency their perps are priced in. */
+  const hkStocks = () => [...rows.values()].filter((r) => r.mkt === 'HK' && r.code).map((r) => ({ ticker: r.s, code: r.code, unit: r.unit }));
+
+  /**
+   * Hong Kong dollars per US dollar, as Binance's own prices imply. It lists some stocks twice
+   * (HK0700 and TENCENT): one index is the price in Hong Kong dollars, the other the same price
+   * in USDT. Their ratio is Hong Kong dollars per USDT; times USDT per dollar (the USDC rate)
+   * that is the dollar rate. Checked against the day's official rate: within 0.03%.
+   * The middle one of those ratios; null when there is no such pair or no USDC rate.
+   */
+  function hkdRate() {
+    const usdt = new Map(), ratios = [];
+    for (const r of rows.values()) if (r.mkt === 'HK' && r.code && r.unit === 'USD' && r.bn?.ref) usdt.set(r.code, r.bn.ref);
+    for (const r of rows.values()) if (r.unit === 'HKD' && r.bn?.ref && usdt.has(r.code)) ratios.push(r.bn.ref / usdt.get(r.code));
+    const perUsdt = ratios.sort((a, b) => a - b)[ratios.length >> 1];
+    const rate = perUsdt && fx.bid && fx.ask ? perUsdt * (fx.bid + fx.ask) / 2 : null;
+    return rate >= HKD_PER_USD[0] && rate <= HKD_PER_USD[1] ? rate : null;
   }
 
   // ---- what the page receives -----------------------------------------------------------------
@@ -803,9 +826,11 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   const wire = (r) => {
     const out = {
       s: r.s,
+      mkt: r.mkt === 'HK' ? 'HK' : undefined, code: r.code || undefined, unit: r.unit === 'HKD' ? 'HKD' : undefined, // only on Hong Kong stocks
+      mm: quoteSource ? r.mm : undefined,
+      pc: close.enabled ? r.cl.pc : undefined, pcd: close.enabled ? r.cl.pcd : undefined,
       hl: r.hl && { bid: r.hl.bid, ask: r.hl.ask, ref: r.hl.ref, vol: r.hl.vol, fund: r.hl.fund },
       bn: r.bn && { bid: r.bn.bid, ask: r.bn.ask, ref: r.bn.ref, vol: r.bn.vol, fund: r.bn.fund, fundH: r.bn.fundH, fundNext: r.bn.fundNext },
-      dx: direct.enabled ? { ...r.dx } : undefined,
     };
     for (const id in running) {
       const l = r[id];
@@ -814,14 +839,15 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     return out;
   };
 
-  let clockCache = { at: 0, session: null, iexOpen: false };
+  let clockCache = { at: 0, session: null, hkOpen: false, hkd: null };
   function clock(now) { // the session clock only needs working out once a second
-    if (now - clockCache.at >= 1000) clockCache = { at: now, session: marketSession(now), iexOpen: iexOpen(now) };
+    if (now - clockCache.at >= 1000) clockCache = { at: now, session: marketSession(now), hkOpen: hkOpen(now), hkd: hkdRate() };
     return clockCache;
   }
 
   function status() {
     const now = Date.now();
+    const qs = quoteSource?.();
     const up = (id) => VENUE_FEEDS[id].every((n) => feeds[n]?.connected && now - feeds[n].lastMsg < FEED_STALE_MS);
     const listed = (id) => { let n = 0; for (const r of rows.values()) if (r[id] && sameAsset(r, r[id])) n++; return n; };
     return {
@@ -832,7 +858,10 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       venues: Object.fromEntries(['bn', 'hl', ...Object.keys(running)].map((id) => [id, { up: up(id), since: started, n: listed(id), ...venueNote[id] }])),
       feeds: Object.fromEntries(Object.entries(feeds).map(([k, f]) => [k, { up: f.connected, age: f.lastMsg ? now - f.lastMsg : null }])),
       session: clock(now).session,
-      direct: { enabled: direct.enabled, open: clock(now).iexOpen, ok: direct.ok, error: direct.error },
+      close: { enabled: close.enabled, ok: close.ok, error: close.error }, // the last closing prices
+      // Hong Kong: is it trading (the quote source knows, holidays included; otherwise by the clock), and the dollar rate.
+      hk: { open: qs?.up && qs.hkOpen != null ? qs.hkOpen : clock(now).hkOpen, rate: clock(now).hkd },
+      mm: qs ? { up: qs.up, ever: qs.ever, n: qs.n, hk: qs.hk, error: qs.error } : undefined, // the stock market quotes
       error: universeError,
     };
   }
@@ -855,8 +884,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     setVenues(wanted);
     pollBinanceVolume();
     pollBinanceFundingInfo();
-    if (direct.enabled) { pollDirect(directRun); watchCloses(directRun); }
+    if (close.enabled) watchCloses();
   })();
 
-  return { snapshot, tick, setAlpacaKey, setVenues };
+  return { snapshot, tick, setVenues, attachQuotes, setQuote, quotes, usByVolume, hkStocks, hkdRate };
 }

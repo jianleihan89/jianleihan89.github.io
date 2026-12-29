@@ -1,11 +1,8 @@
 // Server-side function for the hosted page, served at /perps/api/stock on the website
 // (a Cloudflare Pages Function: `npm run site` copies this file to functions/perps/api/stock.js).
 //
-// It keeps the Alpaca key on the server, so the hosted page can show stock exchange quotes
+// It keeps the Alpaca key on the server, so the hosted page can show each stock's day return
 // without the key ever reaching a browser:
-//
-//   GET /perps/api/stock?symbols=NVDA,TSLA,...
-//   → { "NVDA": { "latestQuote": { "bp", "ap", "t" }, "latestTrade": { "p", "t" } }, ... }
 //
 //   GET /perps/api/stock?bars=day&symbols=NVDA,TSLA,...     the last few daily closing prices
 //   → { "bars": { "NVDA": [{ "t": "2026-12-21T05:00:00Z", "c": 141.44 }, ...], ... } }
@@ -17,9 +14,7 @@
 
 const ALPACA = 'https://data.alpaca.markets/v2/stocks';
 const MAX_SYMBOLS = 300;   // the page asks for about 220
-const BATCH = 100;         // symbols per quote request to Alpaca
-const CACHE_SECONDS = 2;   // several open tabs share one answer, so Alpaca's rate limit holds
-const CLOSES_CACHE_SECONDS = 60; // closing prices change once a day
+const CACHE_SECONDS = 60;  // closing prices change once a day; several open tabs share one answer
 const CLOSES_DAYS = 10;    // days of history asked for: holds the last sessions around any holiday
 const CLOSES_KEPT = 3;     // sessions per stock in the answer
 
@@ -30,24 +25,24 @@ export async function onRequestGet({ request, env, waitUntil }) {
   // Only the page on this same site may ask. Browsers set this header themselves and other
   // websites cannot fake it; it keeps other sites and casual scripts from using the key's quota.
   if (request.headers.get('sec-fetch-site') !== 'same-origin') return json(403, { message: 'only the page on this site may use this' });
-  if (!env.APCA_API_KEY_ID || !env.APCA_API_SECRET_KEY) return json(503, { message: 'stock quotes are not set up on this site' });
+  if (!env.APCA_API_KEY_ID || !env.APCA_API_SECRET_KEY) return json(503, { message: 'closing prices are not set up on this site' });
 
   const url = new URL(request.url);
+  if (url.searchParams.get('bars') !== 'day') return json(400, { message: 'only bars=day is served' });
   const symbols = [...new Set((url.searchParams.get('symbols') || '').split(',').filter(Boolean))].sort();
   if (!symbols.length || symbols.length > MAX_SYMBOLS || symbols.some((s) => !/^[A-Z][A-Z.]{0,6}$/.test(s))) {
     return json(400, { message: 'symbols must be 1 to 300 stock tickers' });
   }
-  const daily = url.searchParams.get('bars') === 'day';
 
   const cache = globalThis.caches?.default; // Cloudflare's edge cache; absent when run locally
-  const cacheKey = new Request(`${url.origin}${url.pathname}?${daily ? 'bars=day&' : ''}symbols=${symbols.join(',')}`);
+  const cacheKey = new Request(`${url.origin}${url.pathname}?bars=day&symbols=${symbols.join(',')}`);
   const cached = await cache?.match(cacheKey);
   if (cached) return cached;
 
   const headers = { 'APCA-API-KEY-ID': env.APCA_API_KEY_ID, 'APCA-API-SECRET-KEY': env.APCA_API_SECRET_KEY };
   let status, body;
   try {
-    [status, body] = await (daily ? dailyBars : quotes)(symbols, headers);
+    [status, body] = await dailyBars(symbols, headers);
   } catch {
     return json(502, { message: 'Alpaca could not be reached' });
   }
@@ -55,30 +50,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
   // the page reacts exactly as it does when it talks to Alpaca itself.
   if (status !== 200) return json(status, { message: `Alpaca answered HTTP ${status}` });
 
-  const answer = json(200, body, `public, max-age=${daily ? CLOSES_CACHE_SECONDS : CACHE_SECONDS}`);
+  const answer = json(200, body, `public, max-age=${CACHE_SECONDS}`);
   if (cache) waitUntil(cache.put(cacheKey, answer.clone()));
   return answer;
-}
-
-/** The IEX quote and last trade of each stock. */
-async function quotes(symbols, headers) {
-  const batches = [];
-  for (let i = 0; i < symbols.length; i += BATCH) batches.push(symbols.slice(i, i + BATCH));
-  const replies = await Promise.all(batches.map((b) => fetch(`${ALPACA}/snapshots?feed=iex&symbols=${encodeURIComponent(b.join(','))}`, { headers })));
-  const failed = replies.find((r) => !r.ok);
-  if (failed) return [failed.status];
-
-  // Keep only what the page reads; Alpaca's answer also carries three price bars per stock.
-  const out = {};
-  for (const reply of replies) {
-    for (const [symbol, s] of Object.entries(await reply.json())) {
-      out[symbol] = {
-        latestQuote: s.latestQuote ? { bp: s.latestQuote.bp, ap: s.latestQuote.ap, t: s.latestQuote.t } : null,
-        latestTrade: s.latestTrade ? { p: s.latestTrade.p, t: s.latestTrade.t } : null,
-      };
-    }
-  }
-  return [200, out];
 }
 
 /**

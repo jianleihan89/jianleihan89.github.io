@@ -164,11 +164,28 @@ export function marketSession(ms = Date.now()) {
   };
 }
 
-/** IEX's own hours: 08:00-17:00 ET on trading days (its pre-market, regular and post-market sessions). */
-export function iexOpen(ms = Date.now()) {
+/** When the session an instant falls in began, or null when that is more than a week back. */
+export function sessionStart(ms = Date.now()) {
+  const code = classify(ms).code;
   const p = etParts(ms);
-  const min = p.hh * 60 + p.mm;
-  return dayInfo(p.y, p.m, p.d).open && min >= 480 && min < 1020;
+  for (let back = 0; back <= 7; back++) {
+    const day = utcDay(p.y, p.m, p.d - back);
+    for (let i = BOUNDARIES.length - 1; i >= 0; i--) { // the latest boundary first
+      const at = etToEpoch(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), ...BOUNDARIES[i]);
+      if (at <= ms && classify(at - 1).code !== code) return at; // the session changed here, and not since
+    }
+  }
+  return null;
+}
+
+// Hong Kong trades 09:30-12:00 and 13:00-16:00 on weekdays. Its holidays follow the lunar calendar
+// and are not worked out here, so on a Hong Kong holiday this still says open.
+const hkFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Hong_Kong', hourCycle: 'h23', weekday: 'short', hour: 'numeric', minute: 'numeric' });
+export function hkOpen(ms = Date.now()) {
+  const p = {};
+  for (const { type, value } of hkFmt.formatToParts(new Date(ms))) p[type] = value;
+  const min = +p.hour * 60 + +p.minute;
+  return p.weekday !== 'Sat' && p.weekday !== 'Sun' && ((min >= 570 && min < 720) || (min >= 780 && min < 960));
 }
 
 /**

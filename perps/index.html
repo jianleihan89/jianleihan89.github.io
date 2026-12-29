@@ -1184,16 +1184,20 @@ async function siteHasCloses(url) {
   }
 }
 
-// The stock market quotes: asked for every two seconds at the site's own function, which is
-// handed them by the computer that has their source. Until that has happened once there is no
-// sign of them on the page; from then on the column stays, dimmed while no new ones arrive.
+// The stock market quotes: asked for at the site's own function, which is handed them every five
+// seconds by the computer that has their source. The page asks as often, and times each question
+// to come shortly after new ones are due, so what it shows is as fresh as asking more often would
+// make it. Until quotes have been handed in once there is no sign of them on the page; from then
+// on the column stays, dimmed while no new ones arrive.
 function readQuotes(engine, url) {
+  const PUSH_MS = 5000;          // how often new quotes are handed to the site
+  const AFTER_MS = 1500;         // ask this long after they are due: past the second the site may keep the old ones
   const QUIET_MS = 30000;        // quotes handed in longer ago than this no longer count as live
   const last = new Map();        // ticker -> the quote last handed to the engine, as text
   let state = null, handedIn = 0, misses = 0;
   const status = () => ({ ...state, ever: true, up: !!state.up && Date.now() - handedIn < QUIET_MS });
   async function ask() {
-    let wait = 2000;
+    let wait = 1000; // a hidden tab asks nothing, and looks again in a second
     if (!document.hidden) {
       try {
         const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
@@ -1212,8 +1216,9 @@ function readQuotes(engine, url) {
         handedIn = Date.now() - body.age; // by the site's clock, so this reader's own clock does not matter
         misses = 0;
         if (first) engine.attachQuotes(status);
+        wait = PUSH_MS - (body.age % PUSH_MS) + AFTER_MS; // the next ones are due a whole number of intervals after these
       } catch {
-        wait = ++misses < 5 ? 4000 : state ? 15000 : 60000; // nothing there: ask less often
+        wait = ++misses < 5 ? PUSH_MS : state ? 15000 : 60000; // nothing there: ask less often
       }
     }
     setTimeout(ask, wait);

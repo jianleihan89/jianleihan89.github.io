@@ -5,7 +5,7 @@
 // them to the website here, and every visitor's page reads them from here, so no visitor ever
 // reaches that computer:
 //
-//   POST /perps/api/quotes     from that computer, every two seconds, over https
+//   POST /perps/api/quotes     from that computer, every five seconds, over https
 //        authorization: Bearer <QUOTES_PUSH_KEY>
 //        { "source": { "up", "n", "hk", "hkOpen" }, "quotes": { "NVDA": {...}, ... } }
 //
@@ -20,7 +20,7 @@
 // server.mjs mounts the same function at /api/quotes, so it can be tried locally.
 
 const MAX_BYTES = 300_000;   // about 120 quotes are 18,000 bytes
-const CACHE_SECONDS = 1;     // visitors asking within the same second share one answer
+const CACHE_SECONDS = 1;     // visitors asking within the same second share one look into the database
 
 const json = (status, body, cacheControl = 'no-store') =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': cacheControl } });
@@ -64,20 +64,23 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (request.headers.get('sec-fetch-site') !== 'same-origin') return json(403, { message: 'only the page on this site may use this' });
   if (!env.QUOTES_DB) return json(503, { message: 'quotes are not set up on this site' });
 
+  // The row is kept for a second in Cloudflare's edge cache (absent when run locally). The age is
+  // worked out anew for every answer: the page times its next question by it.
   const url = new URL(request.url);
-  const cache = globalThis.caches?.default; // Cloudflare's edge cache; absent when run locally
+  const cache = globalThis.caches?.default;
   const cacheKey = new Request(`${url.origin}${url.pathname}`);
   const cached = await cache?.match(cacheKey);
-  if (cached) return cached;
-
   let row = null;
-  try {
-    row = await env.QUOTES_DB.prepare('SELECT at, body FROM quotes WHERE id = 1').first();
-  } catch (e) {
-    if (!noTable(e)) return json(500, { message: 'the database did not answer' });
+  if (cached) {
+    row = await cached.json();
+  } else {
+    try {
+      row = (await env.QUOTES_DB.prepare('SELECT at, body FROM quotes WHERE id = 1').first()) || null;
+    } catch (e) {
+      if (!noTable(e)) return json(500, { message: 'the database did not answer' });
+    }
+    if (cache) waitUntil(cache.put(cacheKey, json(200, row ? { at: row.at, body: row.body } : null, `public, max-age=${CACHE_SECONDS}`)));
   }
   // Nothing handed in yet: an answer all the same, so the page knows there is no source.
-  const answer = json(200, row ? `{"age":${Date.now() - row.at},${row.body.slice(1)}` : { age: null, source: null, quotes: {} }, `public, max-age=${CACHE_SECONDS}`);
-  if (cache) waitUntil(cache.put(cacheKey, answer.clone()));
-  return answer;
+  return json(200, row ? `{"age":${Date.now() - row.at},${row.body.slice(1)}` : { age: null, source: null, quotes: {} });
 }

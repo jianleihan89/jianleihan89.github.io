@@ -141,7 +141,7 @@
   .tablewrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: clip;
                width: max-content; min-width: calc(var(--vw, 100vw) - 2 * var(--pad)); box-shadow: var(--shadow); }
   table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { padding: 6px; text-align: right; white-space: nowrap; }
+  th, td { padding: 6px 5px; text-align: right; white-space: nowrap; }
   thead th { font-weight: 500; font-size: 12px; color: var(--ink2); background: var(--band); }
   thead th { position: sticky; z-index: 2; }
   thead tr.groups th { top: 0; height: 36px; text-align: center; color: var(--ink); font-weight: 650; font-size: 13px; padding-top: 10px; }
@@ -169,7 +169,7 @@
   .nums { display: inline-block; vertical-align: middle; text-align: right; min-width: 50px; line-height: 1.25; }
   .nums .n, .nums .sub { display: block; }
   .nums .sub { font-size: 11.5px; color: var(--ink2); }
-  .bar { display: inline-block; position: relative; width: 40px; height: 10px; margin-left: 6px; vertical-align: middle; }
+  .bar { display: inline-block; position: relative; width: 30px; height: 10px; margin-left: 6px; vertical-align: middle; }
   .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
   .bar i { position: absolute; top: 0; bottom: 0; width: 0; }
   .bar i.above { left: 50%; background: var(--above); border-radius: 0 4px 4px 0; }
@@ -302,7 +302,7 @@
     <span><i class="swatch" style="background:var(--below)"></i><span data-t="below">below</span></span>
     <span><i class="swatch" style="background:var(--above)"></i><span data-t="above">above</span></span>
     <span data-t="legendDiff">differences in dollars, percent underneath · full bar = 0.20%</span>
-    <span data-t="legendFund">funding above zero: longs pay shorts</span>
+    <span data-t="legendFund">funding above zero: longs pay shorts · h:mm = time left to the next payment</span>
   </div>
 </div>
 
@@ -400,7 +400,7 @@ const TEXT = {
     count: (onScreen, listed) => `${onScreen} of ${listed} tickers`,
     legend: 'Legend', below: 'below', above: 'above',
     legendDiff: 'differences in dollars, percent underneath · full bar = 0.20%',
-    legendFund: 'funding above zero: longs pay shorts',
+    legendFund: 'funding above zero: longs pay shorts · h:mm = time left to the next payment',
     waiting: 'Waiting for data…',
     // the table
     ticker: 'Ticker', exchange: 'IEX exchange', stockPrice: 'Stock price',
@@ -413,7 +413,7 @@ const TEXT = {
     closeAt: (px) => `close ${px}`,
     et: (clock) => `${clock} ET`,
     lastTrade: (when) => `last trade ${when}`, closedAt: (when) => `closed · ${when}`, otherStock: 'other stock?',
-    rate: (pct, hours) => `${pct}% / ${hours}h`,
+    rate: (pct, hours) => `${pct}%/${hours}h`,
     // the hover detail
     tipIex: 'IEX exchange',
     tipDay: 'Day return',
@@ -425,7 +425,7 @@ const TEXT = {
     tipPrem: (name) => `${name} perp − ref`, tipXPerp: (names) => `${names} perp`, tipXRef: (names) => `${names} ref`,
     tipFund: (name) => `${name} funding`,
     tipFundLine: (rate, year, when) => `${rate} · ${year} a year${when}`,
-    nextPayment: (until) => ` · next payment ${until}`, hourly: ' · paid every hour',
+    nextPayment: (until) => ` · next payment ${until}`,
     until: (d, h, min, total) => (total < 1 ? 'in under a minute' : 'in ' + (d ? `${d}d ${h}h` : h ? `${h}h ${min}m` : `${min}m`)),
     // the status tiles and the notice
     session: { regular: 'Regular session', pre: 'Pre-market', post: 'After-hours', overnight: 'Overnight session', closed: 'Market closed' },
@@ -481,7 +481,7 @@ const TEXT = {
     count: (onScreen, listed) => `${onScreen} / ${listed} 个代码`,
     legend: '图例', below: '低于', above: '高于',
     legendDiff: '价差以美元计，下方为百分比 · 满格 = 0.20%',
-    legendFund: '资金费率为正：多头付给空头',
+    legendFund: '资金费率为正：多头付给空头 · 时:分 = 距下次结算的时间',
     waiting: '等待数据…',
     ticker: '代码', exchange: 'IEX 交易所', stockPrice: '股票价格',
     refStock: '股票', refVenue: '平台', refRest: (ref) => `参考价（${ref}）`,
@@ -493,7 +493,7 @@ const TEXT = {
     closeAt: (px) => `收盘 ${px}`,
     et: (clock) => `美东 ${clock}`,
     lastTrade: (when) => `最新成交 · ${when}`, closedAt: (when) => `已收盘 · ${when}`, otherStock: '或为其他股票',
-    rate: (pct, hours) => `${pct}% / ${hours}小时`,
+    rate: (pct, hours) => `${pct}%/${hours}小时`,
     tipIex: 'IEX 交易所',
     tipDay: '当日涨跌幅',
     tipDayLine: (avg, close, day, gap, pct) => `参考价均值 ${avg} · 上次收盘 ${close}（${day}）· ${gap} · ${pct}`,
@@ -504,7 +504,7 @@ const TEXT = {
     tipPrem: (name) => `${name} 合约 − 参考价`, tipXPerp: (names) => `${names} 合约`, tipXRef: (names) => `${names} 参考价`,
     tipFund: (name) => `${name} 资金费率`,
     tipFundLine: (rate, year, when) => `${rate} · 年化 ${year}${when}`,
-    nextPayment: (until) => ` · 下次结算：${until}`, hourly: ' · 每小时结算',
+    nextPayment: (until) => ` · 下次结算：${until}`,
     until: (d, h, min, total) => (total < 1 ? '不到 1 分钟后' : (d ? `${d} 天 ${h} 小时` : h ? `${h} 小时 ${min} 分钟` : `${min} 分钟`) + '后'),
     session: { regular: '常规交易时段', pre: '盘前交易', post: '盘后交易', overnight: '夜盘交易', closed: '休市' },
     early: '（13:00 提前收盘）',
@@ -719,6 +719,12 @@ const minus = (a, b) => (a == null || b == null ? null : a - b);
 // 8 hours). Yearly percent, not compounded: rate x intervals per year.
 const perYear = (rate, hours) => (rate == null || !hours ? null : rate * (8760 / hours) * 100);
 const fundHours = (leg) => leg?.fundH || 1; // venues that pay every hour do not send an interval
+/** When this leg next pays funding (ms): the venue's own time when it sends one; the venues that pay every hour do so on the hour. */
+function fundDue(leg, now = Date.now()) {
+  const span = fundHours(leg) * 3600e3;
+  if (leg.fundNext) return leg.fundNext > now ? leg.fundNext : leg.fundNext + (Math.floor((now - leg.fundNext) / span) + 1) * span; // just paid: the venue's new time is on its way
+  return span === 3600e3 ? (Math.floor(now / span) + 1) * span : null;
+}
 
 // Everything is compared in USDC: venues that quote in USDC are taken as they are, the ones that
 // quote in USDT are divided by the USDC/USDT rate. Numbers across a USDT and a USDC venue stay
@@ -793,6 +799,12 @@ const fmtPct = (bps) => (bps == null ? '—' : signed(bps / 100, 3) + '%');     
 const fmtYear = (pct) => (pct == null ? '—' : signed(pct, 1) + '%');
 const fmtDay = (bps) => (bps == null ? '—' : signed(bps / 100, 2) + '%');
 const fmtRate = (rate, hours) => (rate == null ? '—' : t('rate', signed(rate * 100, 4), hours)); // the venue's own figure
+const fmtLeft = (ms) => { const m = Math.max(0, Math.ceil(ms / 60000)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }; // h:mm, counting down
+/** Under the yearly figure: the venue's own rate and interval, then the time left to the next payment. */
+function fundSub(leg) {
+  const due = fundDue(leg);
+  return fmtRate(leg.fund, fundHours(leg)) + (due ? ' · ' + fmtLeft(due - Date.now()) : '');
+}
 function fmtVol(v) {
   if (!v) return '—';
   if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
@@ -874,7 +886,7 @@ function renderRow(sym) {
     setText(c[id + 'Mid'], fmtPx(d[id + 'Mid']));
     setDiff(c[id + 'Prem'], d[id + 'Prem'], d[id + 'Gap'], d[id + 'Mid']);
     setText(c[id + 'Fund'].n, fmtYear(f));
-    setText(c[id + 'Fund'].sub, f == null ? NBSP : fmtRate(leg.fund, fundHours(leg)));
+    setText(c[id + 'Fund'].sub, f == null ? NBSP : fundSub(leg));
     c[id + 'Ref'].classList.toggle('na', !leg);
     c[id + 'Mid'].classList.toggle('na', !leg);
     c[id + 'Fund'].td.classList.toggle('na', f == null);
@@ -925,6 +937,14 @@ $('table').tHead.addEventListener('click', (e) => { // the header is rebuilt whe
 $('q').addEventListener('input', (e) => { filterText = e.target.value; order(); });
 $('both').addEventListener('change', (e) => { bothOnly = e.target.checked; order(); });
 setInterval(() => { if (sortKey !== 's' && !hoverSym) order(); }, 3000); // keep a live sort current, but not under the cursor
+setInterval(() => { // the countdowns under the funding rates move on their own, also on rows whose prices are quiet
+  if (document.hidden) return;
+  for (const [sym, v] of view) {
+    const r = data.get(sym);
+    if (!r || !v.d) continue;
+    for (const { id } of shown) if (v.d[id + 'Fund'] != null && v.cells[id + 'Fund']) setText(v.cells[id + 'Fund'].sub, fundSub(r[id]));
+  }
+}, 10000);
 
 // ---- hover detail -----------------------------------------------------------------------------
 
@@ -957,7 +977,8 @@ function fillTip() {
   for (const v of listed) {
     const leg = r[v.id], year = d[v.id + 'Fund'];
     if (year == null) continue;
-    const when = leg.fundNext ? t('nextPayment', untilText(leg.fundNext - Date.now())) : fundHours(leg) === 1 ? t('hourly') : '';
+    const due = fundDue(leg);
+    const when = due ? t('nextPayment', untilText(due - Date.now())) : '';
     lines.push([t('tipFund', v.short), t('tipFundLine', fmtRate(leg.fund, fundHours(leg)), fmtYear(year), when)]);
   }
   const h = document.createElement('h3'); h.textContent = d.s;

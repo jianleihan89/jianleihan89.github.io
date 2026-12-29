@@ -146,7 +146,7 @@
   thead th { position: sticky; z-index: 2; }
   thead tr.groups th { top: 0; height: 36px; text-align: center; color: var(--ink); font-weight: 650; font-size: 13px; padding-top: 10px; }
   thead tr.groups th span { font-weight: 400; color: var(--ink2); }
-  thead tr.cols th { top: 36px; border-bottom: 1px solid var(--axis); padding-bottom: 8px; }
+  thead tr.cols th { top: 36px; border-bottom: 1px solid var(--axis); padding-bottom: 8px; vertical-align: bottom; line-height: 1.3; }
   thead th.sortable { cursor: pointer; user-select: none; }
   thead th.sortable:hover { color: var(--ink); }
   thead th[aria-sort] { color: var(--ink); }
@@ -302,7 +302,7 @@
     <span><i class="swatch" style="background:var(--below)"></i><span data-t="below">below</span></span>
     <span><i class="swatch" style="background:var(--above)"></i><span data-t="above">above</span></span>
     <span data-t="legendDiff">differences in dollars, percent underneath · full bar = 0.20%</span>
-    <span data-t="legendFund">funding above zero: longs pay shorts · h:mm = time left to the next payment</span>
+    <span data-t="legendFund">funding above zero: longs pay shorts · h:mm:ss = time left to the next payment</span>
   </div>
 </div>
 
@@ -400,11 +400,11 @@ const TEXT = {
     count: (onScreen, listed) => `${onScreen} of ${listed} tickers`,
     legend: 'Legend', below: 'below', above: 'above',
     legendDiff: 'differences in dollars, percent underneath · full bar = 0.20%',
-    legendFund: 'funding above zero: longs pay shorts · h:mm = time left to the next payment',
+    legendFund: 'funding above zero: longs pay shorts · h:mm:ss = time left to the next payment',
     waiting: 'Waiting for data…',
     // the table
     ticker: 'Ticker', exchange: 'IEX exchange', stockPrice: 'Stock price',
-    refStock: 'Stock', refVenue: 'Venue', refRest: (ref) => ` ref (${ref})`,
+    refStock: 'Stock', refVenue: 'Venue', refRest: (ref) => ` ref<br>(${ref})`,
     refName: { index: 'index', oracle: 'oracle' }, refLong: { index: 'index', oracle: 'oracle' },
     tag: 'venue-derived', perpMid: 'Perp mid', perpRef: 'Perp − ref', fundYear: 'Funding / year', sortPct: 'Sorts by the percent',
     perp: 'Perp', ref: 'Ref', vol: '24h volume',
@@ -481,10 +481,10 @@ const TEXT = {
     count: (onScreen, listed) => `${onScreen} / ${listed} 个代码`,
     legend: '图例', below: '低于', above: '高于',
     legendDiff: '价差以美元计，下方为百分比 · 满格 = 0.20%',
-    legendFund: '资金费率为正：多头付给空头 · 时:分 = 距下次结算的时间',
+    legendFund: '资金费率为正：多头付给空头 · 时:分:秒 = 距下次结算的时间',
     waiting: '等待数据…',
     ticker: '代码', exchange: 'IEX 交易所', stockPrice: '股票价格',
-    refStock: '股票', refVenue: '平台', refRest: (ref) => `参考价（${ref}）`,
+    refStock: '股票', refVenue: '平台', refRest: (ref) => `参考价<br>（${ref}）`,
     refName: { index: '指数', oracle: '预言机' }, refLong: { index: '指数价', oracle: '预言机价' },
     tag: '平台推算', perpMid: '合约中间价', perpRef: '合约 − 参考价', fundYear: '资金费率 / 年', sortPct: '按百分比排序',
     perp: '合约', ref: '参考价', vol: '24小时成交额',
@@ -799,7 +799,8 @@ const fmtPct = (bps) => (bps == null ? '—' : signed(bps / 100, 3) + '%');     
 const fmtYear = (pct) => (pct == null ? '—' : signed(pct, 1) + '%');
 const fmtDay = (bps) => (bps == null ? '—' : signed(bps / 100, 2) + '%');
 const fmtRate = (rate, hours) => (rate == null ? '—' : t('rate', signed(rate * 100, 4), hours)); // the venue's own figure
-const fmtLeft = (ms) => { const m = Math.max(0, Math.ceil(ms / 60000)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }; // h:mm, counting down
+const two = (n) => String(n).padStart(2, '0');
+const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 3600)}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`; }; // h:mm:ss, counting down
 /** Under the yearly figure: the venue's own rate and interval, then the time left to the next payment. */
 function fundSub(leg) {
   const due = fundDue(leg);
@@ -937,14 +938,16 @@ $('table').tHead.addEventListener('click', (e) => { // the header is rebuilt whe
 $('q').addEventListener('input', (e) => { filterText = e.target.value; order(); });
 $('both').addEventListener('change', (e) => { bothOnly = e.target.checked; order(); });
 setInterval(() => { if (sortKey !== 's' && !hoverSym) order(); }, 3000); // keep a live sort current, but not under the cursor
-setInterval(() => { // the countdowns under the funding rates move on their own, also on rows whose prices are quiet
-  if (document.hidden) return;
-  for (const [sym, v] of view) {
-    const r = data.get(sym);
-    if (!r || !v.d) continue;
-    for (const { id } of shown) if (v.d[id + 'Fund'] != null && v.cells[id + 'Fund']) setText(v.cells[id + 'Fund'].sub, fundSub(r[id]));
+(function tickLeft() { // the countdowns under the funding rates run every second, also on rows whose prices are quiet
+  if (!document.hidden) {
+    for (const [sym, v] of view) {
+      const r = data.get(sym);
+      if (!r || !v.d) continue;
+      for (const { id } of shown) if (v.d[id + 'Fund'] != null && v.cells[id + 'Fund']) setText(v.cells[id + 'Fund'].sub, fundSub(r[id]));
+    }
   }
-}, 10000);
+  setTimeout(tickLeft, 1000 - (Date.now() % 1000) + 10); // just after each full second, so they all step together
+})();
 
 // ---- hover detail -----------------------------------------------------------------------------
 

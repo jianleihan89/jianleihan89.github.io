@@ -131,7 +131,7 @@ async function getJson(url, body) {
  *   onSnapshot  called when every row should be sent again (the list of markets changed, or a
  *               source of stock quotes was attached)
  * Returns { snapshot(), tick(), setVenues() } and, for a source of stock market quotes (see
- * there), { attachQuotes(), setQuote(), quotes(), usByVolume(), hkStocks(), hkdRate() }.
+ * there), { attachQuotes(), setQuote(), quotes(), usStocks(), hkStocks(), hkdRate() }.
  */
 export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [], log = () => {}, onSnapshot = () => {} } = {}) {
   /**
@@ -792,9 +792,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   /** Every quote there is: { ticker: quote }. */
   const quotes = () => Object.fromEntries([...rows.values()].filter((r) => r.mm).map((r) => [r.s, r.mm]));
 
-  /** US tickers, the most traded first: by the day's volume on Binance and Hyperliquid, the two venues the page starts with. */
-  const usByVolume = () => [...rows.values()].filter((r) => r.mkt === 'US' && (r.bn?.vol || r.hl?.vol))
-    .sort((a, b) => (b.bn?.vol || 0) + (b.hl?.vol || 0) - (a.bn?.vol || 0) - (a.hl?.vol || 0)).map((r) => r.s);
+  /** Every US ticker on the page. */
+  const usStocks = () => [...rows.values()].filter((r) => r.mkt === 'US').map((r) => r.s);
 
   /** The Hong Kong stocks whose stock code is known, with the currency their perps are priced in. */
   const hkStocks = () => [...rows.values()].filter((r) => r.mkt === 'HK' && r.code).map((r) => ({ ticker: r.s, code: r.code, unit: r.unit }));
@@ -887,5 +886,5 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     if (close.enabled) watchCloses();
   })();
 
-  return { snapshot, tick, setVenues, attachQuotes, setQuote, quotes, usByVolume, hkStocks, hkdRate };
+  return { snapshot, tick, setVenues, attachQuotes, setQuote, quotes, usStocks, hkStocks, hkdRate };
 }

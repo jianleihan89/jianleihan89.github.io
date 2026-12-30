@@ -19,7 +19,7 @@
 //
 // server.mjs mounts the same function at /api/quotes, so it can be tried locally.
 
-const MAX_BYTES = 300_000;   // about 120 quotes are 18,000 bytes
+const MAX_BYTES = 300_000;   // about 240 quotes are 45,000 bytes
 const CACHE_SECONDS = 1;     // visitors asking within the same second share one look into the database
 
 const json = (status, body, cacheControl = 'no-store') =>

@@ -190,7 +190,8 @@
   /* The column's name, and the legend's line about it, depend on whether there are stock quotes at all. */
   body:not(.has-mm) .if-quotes, .has-mm .if-no-quotes { display: none; }
   /* The stock market quotes come from a separate source: no column and no line among the feeds while it has never answered. */
-  body:not(.has-mm) .mm, body:not(.has-mm-feed) .mmline { display: none; }
+  body:not(.has-mm) .mm, body:not(.has-mm) .mc, body:not(.has-mm-feed) .mmline { display: none; } /* .mc = the market cap column: it comes with the quotes */
+  td.mc .sub:empty { display: none; } /* only a fund has a second line there; without one the number sits level with the volume beside it */
   body:not(.has-close) .mm.gs { border-left: 0; } /* then it follows the ticker column, which has the line */
   /* The connection is down: dim the table. One venue down: its columns, through the "dim" style element. */
   .server-down tbody { opacity: 0.35; }
@@ -250,7 +251,7 @@
     </svg>
     <div>
       <h1 data-t="h1">Stock vs perp spreads</h1>
-      <p class="sub"><span data-t="sub1">US and Hong Kong stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price</span><span class="mm" data-t="sub3">; Stock market quote = the stock’s own price for the session in progress</span><span data-t="stop">.</span></p>
+      <p class="sub"><span data-t="sub1">US and Hong Kong stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price</span><span class="mm" data-t="sub3">; Stock market quote = the mid of the stock’s best bid and ask</span><span data-t="stop">.</span></p>
       <div class="meta">
         <p class="sub by">Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
         <div class="share" role="group" aria-label="Share this page" data-t-aria="shareGroup">
@@ -350,6 +351,7 @@ const data = new Map();   // ticker -> raw row: { s, pc, pcd, mm, and under each
 const view = new Map();   // ticker -> { tr, cells, d }  (d = derived numbers, see derive())
 let fx = null;            // USDT per 1 USDC
 let usTrading = true, hkTrading = false; // is each stock market trading: a row's reference prices are marked when its own is not
+let quotesUp = true;      // false while the source of the stock market quotes is down: what it last said no longer counts as live
 let lastStatus = null;    // the latest message, to redraw the status when the venues on screen change
 let sortKey = 'vol', sortDir = -1, filterText = '', bothOnly = false, hoverSym = null;
 
@@ -373,7 +375,7 @@ const TEXT = {
     title: 'Stock vs perp spreads',
     h1: 'Stock vs perp spreads',
     sub1: "US and Hong Kong stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price",
-    sub3: '; Stock market quote = the stock\u2019s own price for the session in progress',
+    sub3: '; Stock market quote = the mid of the stock\u2019s best bid and ask',
     stop: '.',
     shareGroup: 'Share this page', share: 'Share', wechat: 'WeChat', copyLink: 'Copy link', copied: 'Copied', copyFailed: 'Copy failed', more: 'More',
     shareText: 'Stock vs perp spreads: live price differences between US and Hong Kong stocks and their perpetuals on Binance, Hyperliquid and other venues',
@@ -397,24 +399,30 @@ const TEXT = {
     tag: 'venue-derived', perpMid: 'Perp mid', perpRef: 'Perp − ref', perpStock: 'Perp − stock', fundYear: 'Funding / year', sortPct: 'Sorts by the percent',
     perpStockTitle: 'The perp against the stock market quote while the stock is trading (pre-market, after-hours and overnight included). Without a live quote: against the venue\u2019s own reference, in italics. Sorts by the percent',
     vol: '24h volume',
+    cap: 'Market cap', capFund: 'fund assets',
+    capTitle: 'The company\u2019s market value in US dollars: all its shares at the stock\u2019s last regular-session price. For a fund: its assets. Sorts by the value',
     dayReturn: 'Day return', dayHow: 'Avg ref vs close',
     dayTitle: 'The average of the reference prices on screen against the stock\u2019s last closing price. Sorts by the percent',
     closeAt: (px) => `close ${px}`,
     et: (clock) => `${clock} ET`,
     otherStock: 'other stock?',
     rate: (pct, hours) => `${pct}%/${hours}h`,
-    // the stock market quote: the price of the session in progress, and Hong Kong stocks
-    mmTitle: 'The stock\u2019s own price for the session in progress: regular, pre-market, after-hours or overnight. For the most traded US tickers and the Hong Kong stocks',
+    // the stock market quote: the mid of the best bid and ask, or else the last traded price
+    mmTitle: 'The stock\u2019s own price in the session in progress (regular, pre-market, after-hours or overnight): the mid of its best bid and ask. Where one of the two is missing, or they are more than 0.5% apart: its last traded price',
     sessionShort: { regular: 'regular', pre: 'pre-market', post: 'after-hours', overnight: 'overnight' },
-    mmLive: (session, when) => `${session} · ${when}`,
+    mmMid: (session, when) => `${session} mid · ${when}`,
+    mmLive: (session, when) => `${session} last · ${when}`,
     mmWaiting: (session) => `${session} · no update yet`,
+    midWord: 'mid',
     mmEarlier: (session) => `${session} close`,
     hkt: (clock) => `${clock} HKT`,
     hkBadge: (code, hkd) => `Hong Kong stock${code ? ' ' + code : ''}${hkd ? ' · this perp is priced in Hong Kong dollars' : ''}`,
     tipMmLine: (last, pre, post, night) => `regular ${last} · pre-market ${pre} · after-hours ${post} · overnight ${night}`,
+    tipBook: 'Stock bid and ask', tipLast: 'Stock last traded',
+    tipMmBook: (bid, ask, pct) => `bid ${bid} · ask ${ask}${pct ? ` · ${pct} apart` : ''}`,
     tipMmHk: (hkd, usd, rate) => `HK$${hkd}${usd ? ` · $${usd} at ${rate} Hong Kong dollars to the US dollar` : ''}`,
     off: 'off',
-    mmLists: (n, hk) => `Quotes for the ${n} most traded US tickers${hk ? ` and ${hk} Hong Kong stocks` : ''}`,
+    mmLists: (n, hk) => `Quotes for ${n} US stocks${hk ? ` and ${hk} Hong Kong stocks` : ''}`,
     mmOff: (why) => `No stock market quotes: ${why || 'their source is not answering'}`,
     hkTrading: 'Hong Kong: trading', hkClosed: 'Hong Kong: closed',
     // the hover detail
@@ -461,7 +469,7 @@ const TEXT = {
     title: '美股、港股与永续合约价差',
     h1: '美股、港股与永续合约价差',
     sub1: '美股、港股与 Binance、Hyperliquid 等平台永续合约之间的实时价差。股票参考价 = 各平台自己的参考价格',
-    sub3: '；股票市场报价 = 股票在当前交易时段的价格',
+    sub3: '；股票市场报价 = 股票买一价与卖一价的中间价',
     stop: '。',
     shareGroup: '分享本页', share: '分享', wechat: '微信', copyLink: '复制链接', copied: '已复制', copyFailed: '复制失败', more: '更多',
     shareText: '美股、港股与永续合约价差：美股、港股与 Binance、Hyperliquid 等平台永续合约之间的实时价差',
@@ -484,23 +492,29 @@ const TEXT = {
     tag: '平台推算', perpMid: '合约中间价', perpRef: '合约 − 参考价', perpStock: '合约 − 股票', fundYear: '资金费率 / 年', sortPct: '按百分比排序',
     perpStockTitle: '股票交易时（含盘前、盘后和夜盘），合约价对比股票市场报价；没有实时报价时，对比平台自己的参考价，以斜体显示。按百分比排序',
     vol: '24小时成交额',
+    cap: '市值', capFund: '基金规模',
+    capTitle: '公司总市值（美元）：全部股份按股票常规时段的最新成交价计算。基金显示其资产规模。按数值排序',
     dayReturn: '当日涨跌幅', dayHow: '参考价均值较收盘',
     dayTitle: '屏幕上各平台参考价的平均值，对比该股票上一次的收盘价。按百分比排序',
     closeAt: (px) => `收盘 ${px}`,
     et: (clock) => `美东 ${clock}`,
     otherStock: '或为其他股票',
     rate: (pct, hours) => `${pct}%/${hours}小时`,
-    mmTitle: '股票在当前交易时段的价格：常规、盘前、盘后或夜盘。覆盖成交额最高的美股代码和港股',
+    mmTitle: '股票在当前交易时段（常规、盘前、盘后或夜盘）的价格：买一价与卖一价的中间价。缺少其中一方，或两者相差超过 0.5% 时，改用最新成交价',
     sessionShort: { regular: '常规', pre: '盘前', post: '盘后', overnight: '夜盘' },
-    mmLive: (session, when) => `${session} · ${when}`,
+    mmMid: (session, when) => `${session}中间价 · ${when}`,
+    mmLive: (session, when) => `${session}成交价 · ${when}`,
     mmWaiting: (session) => `${session} · 暂无更新`,
+    midWord: '中间价',
     mmEarlier: (session) => `${session}收盘价`,
     hkt: (clock) => `香港 ${clock}`,
     hkBadge: (code, hkd) => `港股${code ? ' ' + code : ''}${hkd ? ' · 该合约以港元计价' : ''}`,
     tipMmLine: (last, pre, post, night) => `常规 ${last} · 盘前 ${pre} · 盘后 ${post} · 夜盘 ${night}`,
+    tipBook: '股票买一卖一', tipLast: '股票最新成交',
+    tipMmBook: (bid, ask, pct) => `买 ${bid} · 卖 ${ask}${pct ? ` · 相差 ${pct}` : ''}`,
     tipMmHk: (hkd, usd, rate) => `HK$${hkd}${usd ? ` · 按 1 美元兑 ${rate} 港元折合 $${usd}` : ''}`,
     off: '未开启',
-    mmLists: (n, hk) => `覆盖成交额最高的 ${n} 个美股代码${hk ? `和 ${hk} 只港股` : ''}`,
+    mmLists: (n, hk) => `覆盖 ${n} 只美股${hk ? `和 ${hk} 只港股` : ''}`,
     mmOff: (why) => `没有股票市场报价：${why || '报价来源没有响应'}`,
     hkTrading: '港股：交易中', hkClosed: '港股：休市',
     tipDay: '当日涨跌幅',
@@ -682,8 +696,9 @@ function buildHead() {
       `<th class="sortable ${c}" data-key="${v.id}Fund">${t('fundYear')}</th>`,
     );
   });
-  groups.push('<th class="gs"></th>');
-  cols.push(`<th class="sortable gs" data-key="vol">${t('vol')}</th>`);
+  groups.push('<th class="gs"></th>', '<th class="gs mc"></th>');
+  cols.push(`<th class="sortable gs" data-key="vol">${t('vol')}</th>`,
+    `<th class="sortable gs mc" data-key="cap" title="${t('capTitle')}">${t('cap')}</th>`);
   $('table').tHead.innerHTML = `<tr class="groups">${groups.join('')}</tr><tr class="cols">${cols.join('')}</tr>`;
   const empty = $('rows').querySelector('.empty td');
   if (empty) empty.colSpan = cols.length;
@@ -728,6 +743,7 @@ function derive(r) {
   // A stock market price far from the venues' own reference means the ticker stands for a
   // different stock there, so it is flagged instead of being passed off as this stock's price.
   const mm = quotePrice(r.mm);
+  if (!quotesUp) mm.mmLive = false; // the differences then go back to the venues' references
   const venueRef = r.hl?.ref ?? (r.bn?.ref == null ? null : r.bn.ref / k) ?? shown.map((v) => d[v.id + 'Ref']).find((x) => x != null);
   const other = mm.mmPx != null && venueRef != null && Math.abs(mm.mmPx / venueRef - 1) > 0.2;
   if (other) { mm.mmNote = t('otherStock'); mm.mmLive = false; }
@@ -754,19 +770,23 @@ function derive(r) {
   d.pcd = r.pcd ?? null;
   d.day = bp(d.avgRef, d.pc);
   d.dayGap = minus(d.avgRef, d.pc);
+  // The company's market value (a fund's assets), which comes with the stock market quote.
+  d.cap = other ? null : r.mm?.cap ?? null;
+  d.capFund = d.cap != null && !!r.mm.fund;
   return Object.assign(d, mm);
 }
 
 const fmtPx = (v) => (v == null ? '—' : v.toFixed(v >= 100 ? 2 : v >= 10 ? 3 : 4));
 
-// The stock market quote. A US stock: the price of the session in progress, or of the one before
-// while this one has not traded. A Hong Kong stock: its price there, put into US dollars where its
-// perps are priced in them.
+// The stock market quote. A US stock: the mid of its best bid and ask in the session in progress
+// (x.mid says so); without a usable pair of them its last traded price, of this session or of the
+// one before while this one has not traded. A Hong Kong stock: its mid or last price there, put
+// into US dollars where its perps are priced in them.
 function quotePrice(x) {
   if (!x || (x.px == null && x.hkd == null)) return { mmPx: null, mmNote: '', mmLive: false };
-  if (x.src === 'hk') return { mmPx: x.px, mmNote: `HK$${fmtPx(x.hkd)}${x.t ? ' · ' + hkTime(x.t) : ''}`, mmLive: !!x.live };
+  if (x.src === 'hk') return { mmPx: x.px, mmNote: `HK$${fmtPx(x.hkd)}${x.mid ? ' ' + t('midWord') : ''}${x.t ? ' · ' + hkTime(x.t) : ''}`, mmLive: !!x.live };
   const name = t('sessionShort')[x.src] || x.src;
-  const note = x.live ? t('mmLive', name, etTime(x.t)) : x.src === x.cur ? t('mmWaiting', name) : t('mmEarlier', name);
+  const note = x.mid ? t('mmMid', name, etTime(x.t)) : x.live ? t('mmLive', name, etTime(x.t)) : x.src === x.cur ? t('mmWaiting', name) : t('mmEarlier', name);
   return { mmPx: x.px, mmNote: note, mmLive: !!x.live };
 }
 const hkTime = (ms) => t('hkt', (Date.now() - ms > 20 * 3600e3 ? fmt().hkDayTime : fmt().hkTime)(ms)); // "13:04 HKT"
@@ -796,6 +816,14 @@ function fmtVol(v) {
   if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
   if (v >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
   return '$' + Math.round(v / 1e3) + 'K';
+}
+
+/** A market value or a fund's assets, in dollars: $3.36T, $203.3B, $2.89B, $950M. */
+function fmtCap(v) {
+  if (!v) return '—';
+  if (v >= 1e12) return '$' + (v / 1e12).toFixed(2) + 'T';
+  if (v >= 1e9) return '$' + (v / 1e9).toFixed(v >= 1e10 ? 1 : 2) + 'B';
+  return '$' + (v / 1e6).toFixed(v >= 1e8 ? 0 : 1) + 'M';
 }
 
 // ---- table ------------------------------------------------------------------------------------
@@ -855,6 +883,7 @@ function makeRow(sym) {
     plain(v.id + 'Ref', `ref gs ${c}${i ? '' : ' first'}`); plain(v.id + 'Mid', c); diff(v.id + 'Prem', c); fund(v.id + 'Fund', c);
   });
   plain('vol', 'gs');
+  fund('cap', 'gs mc');
   const v = { tr, cells, d: null };
   view.set(sym, v);
   return v;
@@ -885,6 +914,8 @@ function renderRow(sym) {
     c[id + 'Fund'].td.classList.toggle('na', f == null);
   }
   setText(c.vol, fmtVol(d.vol));
+  setText(c.cap.n, fmtCap(d.cap)); setText(c.cap.sub, d.capFund ? t('capFund') : '');
+  c.cap.td.classList.toggle('na', d.cap == null);
   if (sym === hoverSym) fillTip();
 }
 
@@ -945,8 +976,14 @@ function fillTip() {
   if (!r || !d) { tip.hidden = true; return; }
   const lines = [];
   if (r.mm && (r.mm.px != null || r.mm.hkd != null)) {
-    lines.push([t('quote'), r.mm.src === 'hk' ? t('tipMmHk', fmtPx(r.mm.hkd), r.mm.rate ? fmtPx(r.mm.px) : '', r.mm.rate)
-      : t('tipMmLine', fmtPx(r.mm.last), fmtPx(r.mm.pre), fmtPx(r.mm.post), fmtPx(r.mm.night))]);
+    // The stock's own bid and ask, where its quote carries them, and how far apart they are.
+    const q = r.mm, hk = q.src === 'hk', money = (v) => (hk && v != null ? 'HK$' : '') + fmtPx(v);
+    const apart = q.bid != null && q.ask != null ? ((q.ask - q.bid) / ((q.ask + q.bid) / 2) * 100).toFixed(2) + '%' : '';
+    const book = q.bid != null || q.ask != null ? t('tipMmBook', money(q.bid), money(q.ask), apart) : null;
+    const sessions = hk ? null : t('tipMmLine', fmtPx(q.last), fmtPx(q.pre), fmtPx(q.post), fmtPx(q.night));
+    if (hk) lines.push([t('quote'), t('tipMmHk', fmtPx(q.hkd), q.rate ? fmtPx(q.px) : '', q.rate)]);
+    if (book) lines.push([t('tipBook'), book]);
+    if (sessions) lines.push([book ? t('tipLast') : t('quote'), sessions]);
   }
   if (d.day != null) lines.push([t('tipDay'), t('tipDayLine', fmtPx(d.avgRef), fmtPx(d.pc), d.pcd ? fmt().date(d.pcd) : '', fmtGap(d.dayGap, d.avgRef), fmtDay(d.day))]);
   const listed = shown.filter((v) => r[v.id]);
@@ -1098,9 +1135,9 @@ function onMessage(m, isSnapshot) {
   if (m.venueList && m.venueList.length !== venueList.length) initVenues(m.venueList); // the full list of venues
   const fxChanged = m.fx !== fx;
   fx = m.fx;
-  const us = !!m.session?.stockTrading, hkNow = !!m.hk?.open;
-  const hoursChanged = us !== usTrading || hkNow !== hkTrading; // a market opened or closed: its rows' marks change
-  usTrading = us; hkTrading = hkNow;
+  const us = !!m.session?.stockTrading, hkNow = !!m.hk?.open, up = !(m.mm?.ever && !m.mm.up);
+  const hoursChanged = us !== usTrading || hkNow !== hkTrading || up !== quotesUp; // a market opened or closed, or the stock quotes stopped or came back: the rows' marks change
+  usTrading = us; hkTrading = hkNow; quotesUp = up;
   if (isSnapshot) data.clear();
   let added = false;
   for (const r of m.rows) { added ||= !view.has(r.s); data.set(r.s, r); }

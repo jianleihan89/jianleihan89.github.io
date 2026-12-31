@@ -188,6 +188,31 @@ export function hkOpen(ms = Date.now()) {
   return p.weekday !== 'Sat' && p.weekday !== 'Sun' && ((min >= 570 && min < 720) || (min >= 780 && min < 960));
 }
 
+// Korea's regular session is 09:00-15:30 Korean time on weekdays (UTC+9 all year). Around it
+// there is extended-hours trading: 08:00-08:50 before the open and 15:40-20:00 after the close
+// (the Nextrade venue, and since September 2026 the Korea Exchange's own after-market).
+// The closed days follow the government's holiday list, which holds lunar dates and is published
+// a year ahead, so they are listed here, not worked out: the 2027 list plus the exchange's own
+// closures (Labor Day, the last day of the year). Past the last listed year only weekends are
+// known. A closure called at short notice (an election, a temporary holiday) and the late start
+// on the college entrance exam day are not covered.
+const KR_CLOSED = new Set([
+  '2026-12-31',
+  '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-07-19',
+  '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27', '2027-12-31',
+]);
+const KR_LATE_OPEN = { '2027-01-04': 600 }; // the year's first session starts at 10:00, with no trading before it
+/** Korean stocks at an instant: 'regular', 'extended' (trading before the open or after the close) or 'closed'. */
+export function krSession(ms = Date.now()) {
+  const k = new Date(ms + 9 * 3600e3); // Korean wall-clock time, read with the UTC getters
+  const day = k.toISOString().slice(0, 10), min = k.getUTCHours() * 60 + k.getUTCMinutes();
+  if (k.getUTCDay() === 0 || k.getUTCDay() === 6 || KR_CLOSED.has(day)) return 'closed';
+  const open = KR_LATE_OPEN[day] ?? 540;
+  if (min >= open && min < 930) return 'regular';
+  if ((open === 540 && min >= 480 && min < 530) || (min >= 940 && min < 1200)) return 'extended';
+  return 'closed';
+}
+
 /**
  * The regular session that closed last before an instant: { day: '2026-12-21', at } with the
  * moment it closed (16:00 New York time, 13:00 on an early-close day).

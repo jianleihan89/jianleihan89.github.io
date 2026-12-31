@@ -25,7 +25,9 @@
 // They add columns for tickers already on the page; a stock only they list is not added.
 //
 // Hong Kong stocks are on the page too (Binance tags them HK_EQUITY; Hyperliquid and Bybit list
-// some of the same ones). Each row says which market its stock trades on.
+// some of the same ones), and so are Korean stocks (Binance: KR_EQUITY). Each row says which
+// market its stock trades on. There is no stock market quote for a Korean stock: its row has the
+// venues' reference prices only.
 //
 // The "stock" price in each venue's columns is that venue's own reference price.
 // session.mjs tells the page when the stock market is actually trading.
@@ -34,7 +36,7 @@
 // (attachQuotes): server.mjs does on its computer, and the hosted page passes on what it reads
 // from that server.
 
-import { marketSession, lastClose, hkOpen } from './session.mjs';
+import { marketSession, lastClose, hkOpen, krSession } from './session.mjs';
 
 const HL_DEX = 'xyz';
 const HL_INFO = 'https://api.hyperliquid.xyz/info';
@@ -81,6 +83,18 @@ const HK_CODES = {
 // the Hong Kong share's), so it is kept out of the Hong Kong stock's row.
 const HL_OTHER_LISTING = ['GIGADEV'];
 const HKD_PER_USD = [7.7, 7.9]; // the Hong Kong dollar is held between 7.75 and 7.85; a rate outside this is a mistake
+
+// Korean stocks. The venues name them after the company and price their perps in US dollars.
+// code = the stock's code on the Korea Exchange (Bybit knows its Korean markets by it), hl =
+// Hyperliquid's name for the same stock where it differs (checked by price: the two perps sit
+// within 0.2% of each other; its SKHY is the US-listed share, another row), etf = a fund, which
+// the exchange's after-hours trading leaves out. A name missing here still gets its row, without a code.
+const KR_STOCKS = {
+  SKHYNIX: { code: '000660', hl: 'SKHX' }, SAMSUNG: { code: '005930', hl: 'SMSN' }, HYUNDAI: { code: '005380' },
+  SAMSUNGEM: { code: '009150' }, HANMI: { code: '042700' }, LGELECTRONICS: { code: '066570' }, NAVER: { code: '035420' },
+  KODEX200: { code: '069500', etf: true },
+};
+const KR_BY_HL = Object.fromEntries(Object.entries(KR_STOCKS).filter(([, s]) => s.hl).map(([ticker, s]) => [s.hl, ticker]));
 
 /**
  * The venues, in the order the page shows them. short = its name in tight places, quote = the currency its prices are in, ref = what
@@ -142,8 +156,9 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
    * fundNext = time of Binance's next funding payment.
    * cl = {pc,pcd}: the stock's last closing price and its day (null without an Alpaca key, and
    * for a Hong Kong stock).
-   * mkt = 'US' or 'HK': where the stock trades. A Hong Kong stock also has code (its five-digit
-   * stock code, when known) and unit: the currency its perps are priced in, 'USD' or 'HKD'.
+   * mkt = 'US', 'HK' or 'KR': where the stock trades. A Hong Kong stock also has code (its five-digit
+   * stock code, when known) and unit: the currency its perps are priced in, 'USD' or 'HKD'. A
+   * Korean stock has its six-digit code, and etf = true when it is a fund.
    * mm = the stock market quote handed in for the stock (see attachQuotes), or null.
    */
   const rows = new Map();
@@ -186,6 +201,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
 
     const bn = new Map(); // ticker -> symbol
     const hkStock = new Map(); // ticker of a Hong Kong stock -> { code, unit }
+    const krStock = new Map(); // ticker of a Korean stock -> { code, etf }
     for (const s of bnInfo.symbols) {
       if (s.status !== 'TRADING' || s.contractType !== 'TRADIFI_PERPETUAL' || s.quoteAsset !== 'USDT') continue;
       if (s.underlyingType === 'EQUITY') {
@@ -194,33 +210,38 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
         const byCode = /^HK(\d{4})$/.exec(s.baseAsset); // listed under its stock code: priced in Hong Kong dollars
         bn.set(s.baseAsset, s.symbol);
         hkStock.set(s.baseAsset, { code: byCode ? '0' + byCode[1] : HK_CODES[s.baseAsset] || null, unit: byCode ? 'HKD' : 'USD' });
+      } else if (s.underlyingType === 'KR_EQUITY') {
+        bn.set(s.baseAsset, s.symbol);
+        krStock.set(s.baseAsset, KR_STOCKS[s.baseAsset] || {});
       }
     }
     const category = new Map(hlCats);
     const hl = new Map(); // ticker -> coin
     for (const u of hlMeta.universe) {
       if (u.isDelisted) continue;
-      const ticker = u.name.slice(HL_DEX.length + 1);
+      const name = u.name.slice(HL_DEX.length + 1), ticker = KR_BY_HL[name] || name;
       const cat = category.get(u.name);
       if (cat && cat !== 'stocks') continue; // commodities, fx, indices that happen to share a ticker
       if (HL_OTHER_LISTING.includes(ticker)) continue;
       const hkName = hkStock.has(ticker) || Object.hasOwn(HK_CODES, ticker);
-      if (bn.has(ticker) || HL_ONLY_US.includes(ticker) || hkName) hl.set(ticker, u.name);
+      const krName = krStock.has(ticker) || Object.hasOwn(KR_STOCKS, ticker);
+      if (bn.has(ticker) || HL_ONLY_US.includes(ticker) || hkName || krName) hl.set(ticker, u.name);
       if (hkName && !hkStock.has(ticker)) hkStock.set(ticker, { code: HK_CODES[ticker], unit: 'USD' }); // only Hyperliquid lists it
+      if (krName && !krStock.has(ticker)) krStock.set(ticker, KR_STOCKS[ticker]);
     }
 
     const tickers = [...new Set([...bn.keys(), ...hl.keys()])].sort();
-    const sig = tickers.map((t) => `${t}:${hl.get(t) || ''}:${bn.get(t) || ''}:${hkStock.get(t)?.code || ''}`).join(',');
+    const sig = tickers.map((t) => `${t}:${hl.get(t) || ''}:${bn.get(t) || ''}:${hkStock.get(t)?.code || ''}:${krStock.has(t) ? 'KR' : ''}`).join(',');
     if (sig === universeSig) return false;
     universeSig = sig;
 
     const old = new Map(rows);
     rows.clear(); byHlCoin.clear(); byBnSym.clear();
     for (const t of tickers) {
-      const prev = old.get(t), hk = hkStock.get(t);
+      const prev = old.get(t), hk = hkStock.get(t), kr = krStock.get(t);
       const row = {
         s: t,
-        mkt: hk ? 'HK' : 'US', code: hk?.code || null, unit: hk?.unit || 'USD',
+        mkt: kr ? 'KR' : hk ? 'HK' : 'US', code: (kr || hk)?.code || null, unit: hk?.unit || 'USD', etf: !!kr?.etf,
         hl: hl.has(t) ? { bid: null, ask: null, ref: null, vol: null, fund: null, ...prev?.hl, coin: hl.get(t) } : null,
         bn: bn.has(t) ? { bid: null, ask: null, ref: null, vol: null, fund: null, fundH: 8, fundNext: null, ...prev?.bn, sym: bn.get(t) } : null,
         cl: prev?.cl ?? noClose(),
@@ -230,7 +251,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       if (row.hl) byHlCoin.set(row.hl.coin, row);
       if (row.bn) byBnSym.set(row.bn.sym, row);
     }
-    log(`universe: ${rows.size} tickers (${hkStock.size} of them Hong Kong stocks) — ${byHlCoin.size} on Hyperliquid, ${byBnSym.size} on Binance, ${[...rows.values()].filter((r) => r.hl && r.bn).length} on both`);
+    log(`universe: ${rows.size} tickers (${hkStock.size} of them Hong Kong stocks, ${krStock.size} Korean) —${byHlCoin.size} on Hyperliquid, ${byBnSym.size} on Binance, ${[...rows.values()].filter((r) => r.hl && r.bn).length} on both`);
     return true;
   }
 
@@ -526,8 +547,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   function bybit() {
     return runVenue('bybit', async () => {
       const legs = new Map();
-      // Bybit gives a Hong Kong stock's code, which says which of our rows it is (the ones priced in US dollars, as Bybit's are).
-      const hkByCode = new Map([...rows.values()].filter((r) => r.mkt === 'HK' && r.code && r.unit === 'USD').map((r) => [r.code, r.s]));
+      // Bybit gives a Hong Kong or Korean stock's code, which says which of our rows it is (the ones priced in US dollars, as Bybit's are).
+      const byCode = new Map([...rows.values()].filter((r) => r.mkt !== 'US' && r.code && r.unit === 'USD').map((r) => [`${r.mkt}:${r.code}`, r.s]));
       let cursor = '';
       do {
         const page = (await getJson(`${BYBIT_REST}/v5/market/instruments-info?category=linear&limit=1000${cursor && `&cursor=${encodeURIComponent(cursor)}`}`)).result;
@@ -535,7 +556,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
           if (i.symbolType !== 'stock' || i.status !== 'Trading' || i.quoteCoin !== 'USDT' || !i.underlyingTicker) continue;
           const leg = { sym: i.symbol, fundH: i.fundingInterval ? i.fundingInterval / 60 : 8 };
           if (i.marketRegion === 'US') legs.set(i.underlyingTicker.replace('.', ''), leg); // BRK.B is BRKB here
-          else if (i.marketRegion === 'HK' && hkByCode.has(i.underlyingTicker)) legs.set(hkByCode.get(i.underlyingTicker), leg);
+          else if (byCode.has(`${i.marketRegion}:${i.underlyingTicker}`)) legs.set(byCode.get(`${i.marketRegion}:${i.underlyingTicker}`), leg);
         }
         cursor = page.nextPageCursor || '';
       } while (cursor);
@@ -569,8 +590,12 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       const legs = new Map();
       // Lighter does not say which of its markets are stocks. Take the ones named like our tickers;
       // a crypto asset that shares a stock's name is caught by the price check in wire().
+      // Its Korean stocks carry USD after the name (SAMSUNGUSD).
+      const kr = new Set([...rows.values()].filter((r) => r.mkt === 'KR').map((r) => r.s));
       for (const b of (await getJson(`${LIGHTER_REST}/api/v1/orderBooks`)).order_books) {
-        if (b.market_type === 'perp' && b.status === 'active') legs.set(b.symbol, { sym: String(b.market_id), fundH: 1 });
+        if (b.market_type !== 'perp' || b.status !== 'active') continue;
+        const plain = b.symbol.endsWith('USD') ? b.symbol.slice(0, -3) : null;
+        legs.set(kr.has(plain) ? plain : b.symbol, { sym: String(b.market_id), fundH: 1 });
       }
       return legs;
     }, ({ bySym, open }) => {
@@ -825,7 +850,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   const wire = (r) => {
     const out = {
       s: r.s,
-      mkt: r.mkt === 'HK' ? 'HK' : undefined, code: r.code || undefined, unit: r.unit === 'HKD' ? 'HKD' : undefined, // only on Hong Kong stocks
+      mkt: r.mkt === 'US' ? undefined : r.mkt, code: r.code || undefined, unit: r.unit === 'HKD' ? 'HKD' : undefined, etf: r.etf || undefined, // only on Hong Kong and Korean stocks
       mm: quoteSource ? r.mm : undefined,
       pc: close.enabled ? r.cl.pc : undefined, pcd: close.enabled ? r.cl.pcd : undefined,
       hl: r.hl && { bid: r.hl.bid, ask: r.hl.ask, ref: r.hl.ref, vol: r.hl.vol, fund: r.hl.fund },
@@ -838,9 +863,9 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     return out;
   };
 
-  let clockCache = { at: 0, session: null, hkOpen: false, hkd: null };
+  let clockCache = { at: 0, session: null, hkOpen: false, hkd: null, kr: 'closed' };
   function clock(now) { // the session clock only needs working out once a second
-    if (now - clockCache.at >= 1000) clockCache = { at: now, session: marketSession(now), hkOpen: hkOpen(now), hkd: hkdRate() };
+    if (now - clockCache.at >= 1000) clockCache = { at: now, session: marketSession(now), hkOpen: hkOpen(now), hkd: hkdRate(), kr: krSession(now) };
     return clockCache;
   }
 
@@ -860,6 +885,8 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       close: { enabled: close.enabled, ok: close.ok, error: close.error }, // the last closing prices
       // Hong Kong: is it trading (the quote source knows, holidays included; otherwise by the clock), and the dollar rate.
       hk: { open: qs?.up && qs.hkOpen != null ? qs.hkOpen : clock(now).hkOpen, rate: clock(now).hkd },
+      // Korea: 'regular', 'extended' or 'closed', by the clock and the listed holidays (no quote source covers it).
+      kr: clock(now).kr,
       mm: qs ? { up: qs.up, ever: qs.ever, n: qs.n, hk: qs.hk, error: qs.error } : undefined, // the stock market quotes
       error: universeError,
     };

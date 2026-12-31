@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Stock vs perp spreads</title>
-<meta name="description" content="Live price differences between US and Hong Kong stocks and their perpetuals on Binance, Hyperliquid and other venues.">
+<meta name="description" content="Live price differences between US, Hong Kong and Korean stocks and their perpetuals on Binance, Hyperliquid and other venues.">
 <!-- What a shared link shows in WeChat, X and other apps: title, one line of text, and the icon. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="stockperp.ai">
 <meta property="og:title" content="Stock vs perp spreads">
-<meta property="og:description" content="Live price differences between US and Hong Kong stocks and their perpetuals on Binance, Hyperliquid and other venues.">
+<meta property="og:description" content="Live price differences between US, Hong Kong and Korean stocks and their perpetuals on Binance, Hyperliquid and other venues.">
 <meta property="og:url" content="https://stockperp.ai/">
 <meta property="og:image" content="https://stockperp.ai/icon.png">
 <meta property="og:image:type" content="image/png">
@@ -174,12 +174,12 @@
   .empty td { text-align: center; color: var(--ink2); padding: 28px; }
 
   /* Stock market closed: the reference columns are venue-derived, mark them as such. The heading
-     follows the US market; each row follows its own stock's market (a Hong Kong stock: Hong Kong's). */
+     follows the US market; each row follows its own stock's market (a Hong Kong stock: Hong Kong's, a Korean one: Korea's). */
   .tag { display: none; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600;
          background: var(--warn); color: #0b0b0b; }
   .derived .tag { display: inline-block; }
   tr.off td.ref { font-style: italic; color: var(--ink2); }
-  /* A stock that trades in Hong Kong: a small mark after its ticker. */
+  /* A stock that trades in Hong Kong or Korea: a small mark after its ticker. */
   .mk { margin-left: 6px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--axis); font-size: 10.5px;
         font-weight: 600; color: var(--ink2); vertical-align: 1px; }
   /* The day return needs the stocks' last closing prices, which are optional (they need an API key): no column without them. */
@@ -251,12 +251,12 @@
     </svg>
     <div>
       <h1 data-t="h1">Stock vs perp spreads</h1>
-      <p class="sub"><span data-t="sub1">US and Hong Kong stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price</span><span class="mm" data-t="sub3">; Stock market quote = the mid of the stock’s best bid and ask</span><span data-t="stop">.</span></p>
+      <p class="sub"><span data-t="sub1">US, Hong Kong and Korean stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price</span><span class="mm" data-t="sub3">; Stock market quote = the mid of the stock’s best bid and ask</span><span data-t="stop">.</span></p>
       <div class="meta">
         <p class="sub by">Jianlei Han · <a href="https://jianleihan.com/" target="_blank" rel="noopener">jianleihan.com</a></p>
         <div class="share" role="group" aria-label="Share this page" data-t-aria="shareGroup">
           <span data-t="share">Share</span>
-          <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%20and%20Hong%20Kong%20stocks%20and%20their%20perpetuals%20on%20Binance%2C%20Hyperliquid%20and%20other%20venues&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
+          <a class="sharebtn" id="share-x" href="https://x.com/intent/tweet?text=Stock%20vs%20perp%20spreads%3A%20live%20price%20differences%20between%20US%2C%20Hong%20Kong%20and%20Korean%20stocks%20and%20their%20perpetuals%20on%20Binance%2C%20Hyperliquid%20and%20other%20venues&amp;url=https%3A%2F%2Fstockperp.ai%2F" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>X</a>
           <button type="button" class="sharebtn" id="share-wechat"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.5c-5 0-9 3.3-9 7.4 0 2.3 1.3 4.4 3.3 5.7L5.5 20l3.7-1.9c.9.2 1.8.3 2.8.3 5 0 9-3.3 9-7.5S17 3.5 12 3.5ZM8.7 9.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm6.6 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></svg><span data-t="wechat">WeChat</span></button>
           <button type="button" class="sharebtn" id="share-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span data-t="copyLink">Copy link</span></button>
           <button type="button" class="sharebtn" id="share-more" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg><span data-t="more">More</span></button>
@@ -351,6 +351,7 @@ const data = new Map();   // ticker -> raw row: { s, pc, pcd, mm, and under each
 const view = new Map();   // ticker -> { tr, cells, d }  (d = derived numbers, see derive())
 let fx = null;            // USDT per 1 USDC
 let usTrading = true, hkTrading = false; // is each stock market trading: a row's reference prices are marked when its own is not
+let krState = 'closed';  // Korea: 'regular', 'extended' (trading before the open or after the close) or 'closed'
 let quotesUp = true;      // false while the source of the stock market quotes is down: what it last said no longer counts as live
 let lastStatus = null;    // the latest message, to redraw the status when the venues on screen change
 let sortKey = 'vol', sortDir = -1, filterText = '', bothOnly = false, hoverSym = null;
@@ -374,11 +375,11 @@ const TEXT = {
   en: {
     title: 'Stock vs perp spreads',
     h1: 'Stock vs perp spreads',
-    sub1: "US and Hong Kong stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price",
+    sub1: "US, Hong Kong and Korean stocks against perpetuals on Binance, Hyperliquid and other venues. Stock ref = each venue's own reference price",
     sub3: '; Stock market quote = the mid of the stock\u2019s best bid and ask',
     stop: '.',
     shareGroup: 'Share this page', share: 'Share', wechat: 'WeChat', copyLink: 'Copy link', copied: 'Copied', copyFailed: 'Copy failed', more: 'More',
-    shareText: 'Stock vs perp spreads: live price differences between US and Hong Kong stocks and their perpetuals on Binance, Hyperliquid and other venues',
+    shareText: 'Stock vs perp spreads: live price differences between US, Hong Kong and Korean stocks and their perpetuals on Binance, Hyperliquid and other venues',
     langGroup: 'Language',
     market: 'US stock market', connecting: 'connecting…', feeds: 'Feeds', quote: 'Stock market quote',
     fxNote: 'USDT prices are divided by this',
@@ -425,6 +426,8 @@ const TEXT = {
     mmLists: (n, hk) => `Quotes for ${n} US stocks${hk ? ` and ${hk} Hong Kong stocks` : ''}`,
     mmOff: (why) => `No stock market quotes: ${why || 'their source is not answering'}`,
     hkTrading: 'Hong Kong: trading', hkClosed: 'Hong Kong: closed',
+    krBadge: (code) => `Korean stock${code ? ' ' + code : ''} · no stock market quote for it: its differences are against each venue\u2019s own reference`,
+    kr: { regular: 'Korea: trading', extended: 'Korea: extended hours', closed: 'Korea: closed' },
     // the hover detail
     tipDay: 'Day return',
     tipDayLine: (avg, close, day, gap, pct) => `avg ref ${avg} · last close ${close} (${day}) · ${gap} · ${pct}`,
@@ -466,13 +469,13 @@ const TEXT = {
     wxNative: 'Share from this device', close: 'Close',
   },
   zh: {
-    title: '美股、港股与永续合约价差',
-    h1: '美股、港股与永续合约价差',
-    sub1: '美股、港股与 Binance、Hyperliquid 等平台永续合约之间的实时价差。股票参考价 = 各平台自己的参考价格',
+    title: '美股、港股、韩股与永续合约价差',
+    h1: '美股、港股、韩股与永续合约价差',
+    sub1: '美股、港股、韩股与 Binance、Hyperliquid 等平台永续合约之间的实时价差。股票参考价 = 各平台自己的参考价格',
     sub3: '；股票市场报价 = 股票买一价与卖一价的中间价',
     stop: '。',
     shareGroup: '分享本页', share: '分享', wechat: '微信', copyLink: '复制链接', copied: '已复制', copyFailed: '复制失败', more: '更多',
-    shareText: '美股、港股与永续合约价差：美股、港股与 Binance、Hyperliquid 等平台永续合约之间的实时价差',
+    shareText: '美股、港股、韩股与永续合约价差：美股、港股、韩股与 Binance、Hyperliquid 等平台永续合约之间的实时价差',
     langGroup: '语言',
     market: '美股市场', connecting: '连接中…', feeds: '数据源', quote: '股票市场报价',
     fxNote: 'USDT 计价的价格均除以该汇率',
@@ -517,6 +520,8 @@ const TEXT = {
     mmLists: (n, hk) => `覆盖 ${n} 只美股${hk ? `和 ${hk} 只港股` : ''}`,
     mmOff: (why) => `没有股票市场报价：${why || '报价来源没有响应'}`,
     hkTrading: '港股：交易中', hkClosed: '港股：休市',
+    krBadge: (code) => `韩股${code ? ' ' + code : ''} · 暂无股票市场报价，价差按各平台自己的参考价计算`,
+    kr: { regular: '韩股：交易中', extended: '韩股：盘前盘后交易', closed: '韩股：休市' },
     tipDay: '当日涨跌幅',
     tipDayLine: (avg, close, day, gap, pct) => `参考价均值 ${avg} · 上次收盘 ${close}（${day}）· ${gap} · ${pct}`,
     tipQuotes: (bid, ask, ref, px) => `买 ${bid} · 卖 ${ask} · ${ref} ${px}`,
@@ -850,9 +855,10 @@ function makeRow(sym) {
   th.scope = 'row';
   th.textContent = sym;
   const stock = data.get(sym);
-  if (stock?.mkt === 'HK') { // a stock that trades in Hong Kong
+  if (stock?.mkt === 'HK' || stock?.mkt === 'KR') { // a stock that trades in Hong Kong or Korea
     const mark = document.createElement('span');
-    mark.className = 'mk'; mark.textContent = 'HK'; mark.title = t('hkBadge', stock.code, stock.unit === 'HKD');
+    mark.className = 'mk'; mark.textContent = stock.mkt;
+    mark.title = stock.mkt === 'KR' ? t('krBadge', stock.code) : t('hkBadge', stock.code, stock.unit === 'HKD');
     th.append(mark);
   }
   tr.append(th);
@@ -889,6 +895,9 @@ function makeRow(sym) {
   return v;
 }
 
+/** Is the row's own stock market trading? Korea's extended hours count, except for a fund (not traded then). */
+const marketOn = (r) => (r.mkt === 'HK' ? hkTrading : r.mkt === 'KR' ? krState === 'regular' || (krState === 'extended' && !r.etf) : usTrading);
+
 function renderRow(sym) {
   const r = data.get(sym);
   if (!r) return;
@@ -900,7 +909,7 @@ function renderRow(sym) {
   setText(c.mm.n, fmtPx(d.mmPx)); setText(c.mm.sub, d.mmNote || NBSP);
   c.mm.td.classList.toggle('na', d.mmPx == null);
   c.mm.td.classList.toggle('stale', d.mmPx != null && !d.mmLive);
-  v.tr.classList.toggle('off', r.mkt === 'HK' ? !hkTrading : !usTrading); // its stock market is closed: the references are the venues' own
+  v.tr.classList.toggle('off', !marketOn(r)); // its stock market is closed: the references are the venues' own
   for (const { id } of shown) {
     const leg = r[id], f = d[id + 'Fund'];
     setText(c[id + 'Ref'], fmtPx(d[id + 'Ref']));
@@ -1076,7 +1085,7 @@ function showStatus(m) {
   // Worked out when it is drawn, so that a notice drawn again in the other language comes out in it.
   const nextText = () => (s.next ? t('next', sessionName(s.next.code), fmt().dayTime(s.next.at), untilText(s.next.at - m.t)) : '');
   setText($('s-label'), sessionName(s.code) + (s.early ? t('early') : ''));
-  setText($('s-detail'), t('sDetail', fmt().dayTimeSec(m.t), nextText()) + (m.hk ? '\n' + t(m.hk.open ? 'hkTrading' : 'hkClosed') : ''));
+  setText($('s-detail'), t('sDetail', fmt().dayTimeSec(m.t), nextText()) + (m.hk ? '\n' + t(m.hk.open ? 'hkTrading' : 'hkClosed') : '') + (m.kr ? '\n' + t('kr')[m.kr] : ''));
   $('s-dot').className = 'dot ' + (s.code === 'regular' ? 'good' : s.code === 'closed' ? 'warn' : '');
   document.body.classList.toggle('derived', !s.stockTrading);
   for (const w of document.querySelectorAll('.ref-word')) setText(w, t(s.stockTrading ? 'refStock' : 'refVenue'));
@@ -1135,9 +1144,9 @@ function onMessage(m, isSnapshot) {
   if (m.venueList && m.venueList.length !== venueList.length) initVenues(m.venueList); // the full list of venues
   const fxChanged = m.fx !== fx;
   fx = m.fx;
-  const us = !!m.session?.stockTrading, hkNow = !!m.hk?.open, up = !(m.mm?.ever && !m.mm.up);
-  const hoursChanged = us !== usTrading || hkNow !== hkTrading || up !== quotesUp; // a market opened or closed, or the stock quotes stopped or came back: the rows' marks change
-  usTrading = us; hkTrading = hkNow; quotesUp = up;
+  const us = !!m.session?.stockTrading, hkNow = !!m.hk?.open, krNow = m.kr || 'closed', up = !(m.mm?.ever && !m.mm.up);
+  const hoursChanged = us !== usTrading || hkNow !== hkTrading || krNow !== krState || up !== quotesUp; // a market opened or closed, or the stock quotes stopped or came back: the rows' marks change
+  usTrading = us; hkTrading = hkNow; krState = krNow; quotesUp = up;
   if (isSnapshot) data.clear();
   let added = false;
   for (const r of m.rows) { added ||= !view.has(r.s); data.set(r.s, r); }

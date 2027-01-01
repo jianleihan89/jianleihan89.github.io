@@ -42,6 +42,7 @@ const HL_DEX = 'xyz';
 const HL_INFO = 'https://api.hyperliquid.xyz/info';
 const HL_WS = 'wss://api.hyperliquid.xyz/ws';
 const BN_REST = 'https://fapi.binance.com';
+const BN_SPOT_REST = 'https://api.binance.com';
 const BN_WS_BOOK = 'wss://fstream.binance.com/public/ws';
 const BN_WS_MARK = 'wss://fstream.binance.com/market/ws/!markPrice@arr@1s';
 const FX_WS = 'wss://stream.binance.com:9443/ws/usdcusdt@bookTicker';
@@ -136,18 +137,67 @@ async function getJson(url, body) {
 }
 
 /**
+ * Which stock perps there are, from Binance's and Hyperliquid's own lists. Returns Maps keyed by
+ * ticker: bn = Binance's symbol for it, hl = Hyperliquid's coin, hkStock = { code, unit } for a
+ * Hong Kong stock, krStock = { code, etf } for a Korean one. Also used by recorder.mjs.
+ */
+export async function listMarkets() {
+  const [bnInfo, hlMeta, hlCats] = await Promise.all([
+    getJson(`${BN_REST}/fapi/v1/exchangeInfo`),
+    getJson(HL_INFO, { type: 'meta', dex: HL_DEX }),
+    getJson(HL_INFO, { type: 'perpCategories' }).catch(() => []),
+  ]);
+
+  const bn = new Map(); // ticker -> symbol
+  const hkStock = new Map(); // ticker of a Hong Kong stock -> { code, unit }
+  const krStock = new Map(); // ticker of a Korean stock -> { code, etf }
+  for (const s of bnInfo.symbols) {
+    if (s.status !== 'TRADING' || s.contractType !== 'TRADIFI_PERPETUAL' || s.quoteAsset !== 'USDT') continue;
+    if (s.underlyingType === 'EQUITY') {
+      bn.set(BN_RENAMED[s.baseAsset] || s.baseAsset, s.symbol);
+    } else if (s.underlyingType === 'HK_EQUITY') {
+      const byCode = /^HK(\d{4})$/.exec(s.baseAsset); // listed under its stock code: priced in Hong Kong dollars
+      bn.set(s.baseAsset, s.symbol);
+      hkStock.set(s.baseAsset, { code: byCode ? '0' + byCode[1] : HK_CODES[s.baseAsset] || null, unit: byCode ? 'HKD' : 'USD' });
+    } else if (s.underlyingType === 'KR_EQUITY') {
+      bn.set(s.baseAsset, s.symbol);
+      krStock.set(s.baseAsset, KR_STOCKS[s.baseAsset] || {});
+    }
+  }
+  const category = new Map(hlCats);
+  const hl = new Map(); // ticker -> coin
+  for (const u of hlMeta.universe) {
+    if (u.isDelisted) continue;
+    const name = u.name.slice(HL_DEX.length + 1), ticker = KR_BY_HL[name] || name;
+    const cat = category.get(u.name);
+    if (cat && cat !== 'stocks') continue; // commodities, fx, indices that happen to share a ticker
+    if (HL_OTHER_LISTING.includes(ticker)) continue;
+    const hkName = hkStock.has(ticker) || Object.hasOwn(HK_CODES, ticker);
+    const krName = krStock.has(ticker) || Object.hasOwn(KR_STOCKS, ticker);
+    if (bn.has(ticker) || HL_ONLY_US.includes(ticker) || hkName || krName) hl.set(ticker, u.name);
+    if (hkName && !hkStock.has(ticker)) hkStock.set(ticker, { code: HK_CODES[ticker], unit: 'USD' }); // only Hyperliquid lists it
+    if (krName && !krStock.has(ticker)) krStock.set(ticker, KR_STOCKS[ticker]);
+  }
+  return { bn, hl, hkStock, krStock };
+}
+
+/**
  * Start the feeds. Options:
  *   alpaca      where the last closing prices come from: { key, secret } to ask Alpaca itself,
  *               { url } to ask the website's own function (it holds the key), or null for none
  *   alpacaUrl   override of Alpaca's data host (tests only)
  *   venues      optional venues to start with: a list of ids from VENUES, or 'all'
+ *   stocksOnly  true on a computer that only passes on stock market quotes (the server): no venue
+ *               is followed there. The tickers are still listed, and once a minute Binance is
+ *               asked for the two things the Hong Kong dollar rate needs. Every perp price stays
+ *               empty, so a page served from such a computer shows none.
  *   log         function for progress lines
  *   onSnapshot  called when every row should be sent again (the list of markets changed, or a
  *               source of stock quotes was attached)
  * Returns { snapshot(), tick(), setVenues() } and, for a source of stock market quotes (see
  * there), { attachQuotes(), setQuote(), quotes(), usStocks(), hkStocks(), hkdRate() }.
  */
-export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [], log = () => {}, onSnapshot = () => {} } = {}) {
+export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [], stocksOnly = false, log = () => {}, onSnapshot = () => {} } = {}) {
   /**
    * ticker -> { s, hl: null | {coin,bid,ask,t,ref,vol,fund}, bn: null | {sym,bid,ask,t,ref,vol,fund,fundH,fundNext}, cl, mm }
    * plus, for each optional venue that is running and lists the ticker, a leg shaped like bn's
@@ -193,42 +243,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
   // ---- universe -------------------------------------------------------------------------------
 
   async function loadUniverse() {
-    const [bnInfo, hlMeta, hlCats] = await Promise.all([
-      getJson(`${BN_REST}/fapi/v1/exchangeInfo`),
-      getJson(HL_INFO, { type: 'meta', dex: HL_DEX }),
-      getJson(HL_INFO, { type: 'perpCategories' }).catch(() => []),
-    ]);
-
-    const bn = new Map(); // ticker -> symbol
-    const hkStock = new Map(); // ticker of a Hong Kong stock -> { code, unit }
-    const krStock = new Map(); // ticker of a Korean stock -> { code, etf }
-    for (const s of bnInfo.symbols) {
-      if (s.status !== 'TRADING' || s.contractType !== 'TRADIFI_PERPETUAL' || s.quoteAsset !== 'USDT') continue;
-      if (s.underlyingType === 'EQUITY') {
-        bn.set(BN_RENAMED[s.baseAsset] || s.baseAsset, s.symbol);
-      } else if (s.underlyingType === 'HK_EQUITY') {
-        const byCode = /^HK(\d{4})$/.exec(s.baseAsset); // listed under its stock code: priced in Hong Kong dollars
-        bn.set(s.baseAsset, s.symbol);
-        hkStock.set(s.baseAsset, { code: byCode ? '0' + byCode[1] : HK_CODES[s.baseAsset] || null, unit: byCode ? 'HKD' : 'USD' });
-      } else if (s.underlyingType === 'KR_EQUITY') {
-        bn.set(s.baseAsset, s.symbol);
-        krStock.set(s.baseAsset, KR_STOCKS[s.baseAsset] || {});
-      }
-    }
-    const category = new Map(hlCats);
-    const hl = new Map(); // ticker -> coin
-    for (const u of hlMeta.universe) {
-      if (u.isDelisted) continue;
-      const name = u.name.slice(HL_DEX.length + 1), ticker = KR_BY_HL[name] || name;
-      const cat = category.get(u.name);
-      if (cat && cat !== 'stocks') continue; // commodities, fx, indices that happen to share a ticker
-      if (HL_OTHER_LISTING.includes(ticker)) continue;
-      const hkName = hkStock.has(ticker) || Object.hasOwn(HK_CODES, ticker);
-      const krName = krStock.has(ticker) || Object.hasOwn(KR_STOCKS, ticker);
-      if (bn.has(ticker) || HL_ONLY_US.includes(ticker) || hkName || krName) hl.set(ticker, u.name);
-      if (hkName && !hkStock.has(ticker)) hkStock.set(ticker, { code: HK_CODES[ticker], unit: 'USD' }); // only Hyperliquid lists it
-      if (krName && !krStock.has(ticker)) krStock.set(ticker, KR_STOCKS[ticker]);
-    }
+    const { bn, hl, hkStock, krStock } = await listMarkets();
 
     const tickers = [...new Set([...bn.keys(), ...hl.keys()])].sort();
     const sig = tickers.map((t) => `${t}:${hl.get(t) || ''}:${bn.get(t) || ''}:${hkStock.get(t)?.code || ''}:${krStock.has(t) ? 'KR' : ''}`).join(',');
@@ -251,7 +266,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       if (row.hl) byHlCoin.set(row.hl.coin, row);
       if (row.bn) byBnSym.set(row.bn.sym, row);
     }
-    log(`universe: ${rows.size} tickers (${hkStock.size} of them Hong Kong stocks, ${krStock.size} Korean) —${byHlCoin.size} on Hyperliquid, ${byBnSym.size} on Binance, ${[...rows.values()].filter((r) => r.hl && r.bn).length} on both`);
+    log(`universe: ${rows.size} tickers (${hkStock.size} of them Hong Kong stocks, ${krStock.size} Korean) — ${byHlCoin.size} on Hyperliquid, ${byBnSym.size} on Binance, ${[...rows.values()].filter((r) => r.hl && r.bn).length} on both`);
     return true;
   }
 
@@ -439,6 +454,23 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
     setTimeout(pollBinanceFundingInfo, 15 * 60e3);
   }
 
+  // With stocksOnly, instead of all the feeds above: Binance's reference prices and the USDC rate,
+  // once a minute. hkdRate() works from those two and the rate moves little (it is pegged).
+  async function pollRates() {
+    try {
+      const [marks, usdc] = await Promise.all([getJson(`${BN_REST}/fapi/v1/premiumIndex`), getJson(`${BN_SPOT_REST}/api/v3/ticker/bookTicker?symbol=USDCUSDT`)]);
+      for (const x of marks) {
+        const row = byBnSym.get(x.symbol);
+        if (row) set(row, 'bn', 'ref', num(x.indexPrice));
+      }
+      const bid = Number(usdc.bidPrice), ask = Number(usdc.askPrice);
+      if (bid > 0 && ask > 0) { fx.bid = bid; fx.ask = ask; }
+    } catch (e) {
+      log('hong kong dollar rate poll failed:', e.message);
+    }
+    setTimeout(pollRates, 60e3);
+  }
+
   // ---- optional venues ------------------------------------------------------------------------
 
   const started = Date.now();
@@ -503,7 +535,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       const legs = new Map();
       for (const i of (await getJson(`${OKX_REST}/api/v5/public/instruments?instType=SWAP`)).data) {
         if (i.instCategory === '3' && i.state === 'live' && i.settleCcy === 'USDT' && i.ctType === 'linear') { // 3 = stocks
-          legs.set(i.ctValCcy, { sym: i.instId, idx: i.uly || i.instFamily });
+          legs.set(i.ctValCcy, { sym: i.instId, idx: i.uly || i.instFamily, ct: Number(i.ctVal) * (Number(i.ctMult) || 1) || null }); // ct = shares in one contract
         }
       }
       return legs;
@@ -598,9 +630,9 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
         legs.set(kr.has(plain) ? plain : b.symbol, { sym: String(b.market_id), fundH: 1 });
       }
       return legs;
-    }, ({ bySym, open }) => {
+    }, ({ bySym, open, every }) => {
       const live = new Set([...bySym.keys()].slice(0, 95)); // markets with a top-of-book channel of their own
-      open('lighter', LIGHTER_WS, {
+      const f = open('lighter', LIGHTER_WS, {
         onOpen(ws) {
           ws.send(JSON.stringify({ type: 'subscribe', channel: 'market_stats/all' }));
           for (const id of live) ws.send(JSON.stringify({ type: 'subscribe', channel: `ticker/${id}` }));
@@ -625,6 +657,7 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
           }
         },
       });
+      every(() => { if (f.connected) f.ws.send('{"type":"ping"}'); }, 30000); // Lighter closes a connection that sends nothing for two minutes
     });
   }
 
@@ -889,7 +922,26 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
       kr: clock(now).kr,
       mm: qs ? { up: qs.up, ever: qs.ever, n: qs.n, hk: qs.hk, error: qs.error } : undefined, // the stock market quotes
       error: universeError,
+      only: stocksOnly ? 'stocks' : undefined, // this computer follows no venue (see stocksOnly)
     };
+  }
+
+  /**
+   * Each optional venue's own name for the markets it lists of our tickers: { venue: { up, since,
+   * markets: { ticker: { sym, ct } } } }. sym is the venue's name for the perp (Lighter: its market
+   * number), ct the shares in one contract where the venue counts in contracts (OKX). Left out, as
+   * on the page, where the price says the ticker stands for another asset there. For recorder.mjs,
+   * which records those venues' order books and trades; the page does not use it.
+   */
+  function markets() {
+    const st = status();
+    const out = {};
+    for (const id in running) {
+      const list = {};
+      for (const r of rows.values()) { const l = r[id]; if (l && sameAsset(r, l)) list[r.s] = { sym: l.sym, ...(l.ct != null && { ct: l.ct }) }; }
+      out[id] = { up: st.venues[id].up, since: st.venues[id].since, markets: list };
+    }
+    return { t: st.t, venues: out };
   }
 
   /** Everything: status, the list of venues there are, and every row. */
@@ -905,13 +957,17 @@ export function startEngine({ alpaca = null, alpacaUrl = ALPACA_DATA, venues = [
 
   (async () => {
     await refreshUniverse();
-    startFeeds();
-    ready = true;
-    setVenues(wanted);
-    pollBinanceVolume();
-    pollBinanceFundingInfo();
+    if (stocksOnly) {
+      pollRates();
+    } else {
+      startFeeds();
+      ready = true;
+      setVenues(wanted);
+      pollBinanceVolume();
+      pollBinanceFundingInfo();
+    }
     if (close.enabled) watchCloses();
   })();
 
-  return { snapshot, tick, setVenues, attachQuotes, setQuote, quotes, usStocks, hkStocks, hkdRate };
+  return { snapshot, tick, setVenues, markets, attachQuotes, setQuote, quotes, usStocks, hkStocks, hkdRate };
 }
